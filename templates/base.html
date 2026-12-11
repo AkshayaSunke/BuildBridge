@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}{{ app_name }} – {{ app_tagline }}{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+  {% block head_extra %}{% endblock %}
+</head>
+<body>
+  {% set is_public_page = request.endpoint in ('main.landing', 'auth.login', 'auth.register') or not current_user %}
+
+  {% if is_public_page %}
+    <!-- Public / Marketing Navbar -->
+    <nav class="navbar navbar-expand-lg bb-public-nav sticky-top">
+      <div class="container">
+        <a class="bb-brand" href="{{ url_for('main.landing') }}">
+          <span class="bb-brand-icon"><i data-lucide="layers" style="width:19px;height:19px;"></i></span>
+          <span>BuildBridge</span>
+        </a>
+        <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#publicNav">
+          <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="collapse navbar-collapse" id="publicNav">
+          <ul class="navbar-nav mx-auto gap-lg-2">
+            <li class="nav-item">
+              <a class="nav-link fw-medium" href="{{ url_for('main.landing') }}#categories">Categories</a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link fw-medium" href="{{ url_for('main.landing') }}#how-it-works">How It Works</a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link fw-medium" href="{{ url_for('marketplace.index') }}">Marketplace</a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link fw-medium" href="{{ url_for('marketplace.compare') }}">
+                Compare <span class="badge rounded-pill bg-teal-soft js-compare-count">{{ compare_count }}</span>
+              </a>
+            </li>
+          </ul>
+          <div class="d-flex align-items-center gap-2 mt-3 mt-lg-0">
+            {% if current_user %}
+              {% if current_user['role'] == 'admin' %}
+                <a href="{{ url_for('admin.dashboard') }}" class="btn btn-teal btn-sm px-3">Admin Dashboard</a>
+              {% elif current_user['role'] == 'provider' %}
+                <a href="{{ url_for('provider.dashboard') }}" class="btn btn-teal btn-sm px-3">Provider Dashboard</a>
+              {% else %}
+                <a href="{{ url_for('projects.dashboard') }}" class="btn btn-teal btn-sm px-3">My Dashboard</a>
+              {% endif %}
+              <form action="{{ url_for('auth.logout') }}" method="POST" class="d-inline">
+                <button type="submit" class="btn btn-outline-secondary btn-sm">Sign Out</button>
+              </form>
+            {% else %}
+              <a href="{{ url_for('auth.login') }}" class="btn btn-outline-secondary btn-sm px-3">Sign In</a>
+              <a href="{{ url_for('auth.register') }}" class="btn btn-teal btn-sm px-3">Get Started</a>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </nav>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="container mt-3">
+          {% for category, msg in messages %}
+            <div class="alert alert-{{ category }} alert-dismissible fade show shadow-sm" role="alert">
+              {{ msg }}
+              <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    <main>
+      {% block public_content %}{% endblock %}
+    </main>
+
+  {% else %}
+    <!-- Authenticated SaaS Workspace Shell with Sidebar -->
+    <div class="bb-shell">
+      <aside class="bb-sidebar" id="bbSidebar">
+        <div class="bb-sidebar-header d-flex align-items-center justify-content-between">
+          <a class="bb-brand" href="{{ url_for('main.landing') }}">
+            <span class="bb-brand-icon"><i data-lucide="layers" style="width:18px;height:18px;"></i></span>
+            <span>BuildBridge</span>
+          </a>
+          <button class="btn btn-sm text-white d-lg-none" id="bbSidebarClose" aria-label="Close menu">
+            <i data-lucide="x"></i>
+          </button>
+        </div>
+
+        <nav class="bb-sidebar-nav">
+          {% if current_user['role'] == 'admin' %}
+            <div class="bb-nav-label">Administration</div>
+            <a class="bb-nav-link {% if request.endpoint == 'admin.dashboard' %}active{% endif %}" href="{{ url_for('admin.dashboard') }}">
+              <i data-lucide="shield-check"></i> Admin Console
+            </a>
+            <a class="bb-nav-link" href="{{ url_for('admin.dashboard', tab='users') }}">
+              <i data-lucide="users"></i> Users & Providers
+            </a>
+            <a class="bb-nav-link" href="{{ url_for('admin.dashboard', tab='resources') }}">
+              <i data-lucide="package"></i> All Listings
+            </a>
+            <a class="bb-nav-link" href="{{ url_for('admin.dashboard', tab='projects') }}">
+              <i data-lucide="folder-kanban"></i> All Projects
+            </a>
+            <a class="bb-nav-link" href="{{ url_for('admin.dashboard', tab='requests') }}">
+              <i data-lucide="inbox"></i> All Requests
+            </a>
+          {% elif current_user['role'] == 'provider' %}
+            <div class="bb-nav-label">Provider Workspace</div>
+            <a class="bb-nav-link {% if request.endpoint == 'provider.dashboard' %}active{% endif %}" href="{{ url_for('provider.dashboard') }}">
+              <i data-lucide="layout-dashboard"></i> Provider Dashboard
+            </a>
+            <a class="bb-nav-link {% if request.endpoint == 'provider.create_resource' %}active{% endif %}" href="{{ url_for('provider.create_resource') }}">
+              <i data-lucide="plus-circle"></i> Add Resource Listing
+            </a>
+          {% else %}
+            <div class="bb-nav-label">Project Workspace</div>
+            <a class="bb-nav-link {% if request.endpoint == 'projects.dashboard' %}active{% endif %}" href="{{ url_for('projects.dashboard') }}">
+              <i data-lucide="layout-dashboard"></i> User Dashboard
+            </a>
+            <a class="bb-nav-link {% if request.endpoint == 'projects.create_project' %}active{% endif %}" href="{{ url_for('projects.create_project') }}">
+              <i data-lucide="folder-plus"></i> Create Project
+            </a>
+            <a class="bb-nav-link {% if request.endpoint in ('projects.budget_tracker', 'projects.budget_index') %}active{% endif %}" href="{{ url_for('projects.budget_index') }}">
+              <i data-lucide="wallet"></i> Budget Tracker
+            </a>
+            <a class="bb-nav-link {% if request.endpoint == 'requests.list_requests' %}active{% endif %}" href="{{ url_for('requests.list_requests') }}">
+              <i data-lucide="send"></i>
+              <span class="flex-grow-1">Requests</span>
+              {% if pending_badge > 0 %}
+                <span class="badge rounded-pill bg-warning text-dark">{{ pending_badge }}</span>
+              {% endif %}
+            </a>
+          {% endif %}
+
+          <div class="bb-nav-label mt-2">Discovery</div>
+          <a class="bb-nav-link {% if request.endpoint in ('marketplace.index', 'marketplace.resource_detail') %}active{% endif %}" href="{{ url_for('marketplace.index') }}">
+            <i data-lucide="store"></i> Resource Marketplace
+          </a>
+          <a class="bb-nav-link {% if request.endpoint == 'marketplace.compare' %}active{% endif %}" href="{{ url_for('marketplace.compare') }}">
+            <i data-lucide="git-compare"></i>
+            <span class="flex-grow-1">Compare Providers</span>
+            <span class="badge rounded-pill bg-secondary js-compare-count">{{ compare_count }}</span>
+          </a>
+          <a class="bb-nav-link" href="{{ url_for('main.landing') }}">
+            <i data-lucide="home"></i> Public Home
+          </a>
+        </nav>
+
+        <div class="bb-sidebar-footer">
+          <div class="d-flex align-items-center gap-2 mb-2">
+            <div class="rounded-circle bg-teal-soft text-teal fw-bold d-flex align-items-center justify-content-center" style="width:36px;height:36px;flex-shrink:0;">
+              {{ current_user['name'][0]|upper }}
+            </div>
+            <div class="overflow-hidden">
+              <div class="text-white fw-semibold text-truncate">{{ current_user['name'] }}</div>
+              <div class="text-secondary small text-capitalize">{{ current_user['role'] }} &bull; {{ current_user['location'] or 'Global' }}</div>
+            </div>
+          </div>
+          <form action="{{ url_for('auth.logout') }}" method="POST">
+            <button type="submit" class="btn btn-outline-light btn-sm w-100 d-flex align-items-center justify-content-center gap-1">
+              <i data-lucide="log-out" style="width:14px;height:14px;"></i> Sign Out
+            </button>
+          </form>
+        </div>
+      </aside>
+
+      <div class="bb-main">
+        <header class="bb-topbar">
+          <div class="d-flex align-items-center gap-2">
+            <button class="btn btn-outline-secondary btn-sm d-lg-none" id="bbSidebarToggle" aria-label="Open menu">
+              <i data-lucide="menu" style="width:18px;height:18px;"></i>
+            </button>
+            <h1 class="h5 mb-0 fw-bold text-navy">{% block page_heading %}Dashboard{% endblock %}</h1>
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            {% block topbar_actions %}{% endblock %}
+            <a href="{{ url_for('marketplace.compare') }}" class="btn btn-outline-secondary btn-sm d-none d-sm-inline-flex align-items-center gap-1">
+              <i data-lucide="git-compare" style="width:15px;height:15px;"></i>
+              Compare (<span class="js-compare-count">{{ compare_count }}</span>)
+            </a>
+          </div>
+        </header>
+
+        <div class="bb-content">
+          {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+              {% for category, msg in messages %}
+                <div class="alert alert-{{ category }} alert-dismissible fade show shadow-sm" role="alert">
+                  {{ msg }}
+                  <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+              {% endfor %}
+            {% endif %}
+          {% endwith %}
+
+          {% block content %}{% endblock %}
+        </div>
+      </div>
+    </div>
+  {% endif %}
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

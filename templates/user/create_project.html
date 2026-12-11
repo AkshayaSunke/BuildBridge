@@ -1,0 +1,182 @@
+{% extends "dashboard_base.html" %}
+{% block title %}Create Project — BuildBridge{% endblock %}
+{% block page_title %}Create New Project{% endblock %}
+{% block page_subtitle %}<small class="text-muted">Select a category &amp; template to auto-generate your Smart Project Kit</small>{% endblock %}
+
+{% block content %}
+<form method="POST" action="{{ url_for('projects.create_project') }}" id="createProjectForm">
+  <div class="row g-4">
+    <div class="col-lg-8">
+      <div class="bb-card p-4 mb-4">
+        <h2 class="h6 fw-bold mb-3" style="color: var(--bb-navy);">1. Choose Project Category &amp; Template</h2>
+
+        <div class="mb-3">
+          <label for="categorySelect" class="form-label small fw-semibold">Category</label>
+          <select class="form-select" id="categorySelect" name="category">
+            {% for cat in categories %}
+              <option value="{{ cat.key }}">{{ cat.label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <input type="hidden" name="template_key" id="templateKeyInput" value="{{ preselect_template }}">
+
+        <div class="row g-3" id="templateGrid">
+          {% for key, tmpl in templates.items() %}
+            <div class="col-md-6">
+              <div class="bb-template-option h-100 {% if key == preselect_template %}selected{% endif %}"
+                   data-template="{{ key }}"
+                   data-category="{{ tmpl.category }}"
+                   data-budget="{{ tmpl.suggested_budget }}">
+                <div class="d-flex justify-content-between align-items-start mb-1">
+                  <span class="fw-bold" style="color: var(--bb-navy);">{{ tmpl.name }}</span>
+                  <span class="bb-badge bb-badge-neutral">{{ 'Custom' if key == 'custom' else tmpl.kit_items|length ~ ' items' }}</span>
+                </div>
+                <div class="small text-muted mb-2">{{ tmpl.summary }}</div>
+                <div class="small fw-semibold" style="color: var(--bb-teal);">
+                  Suggested Budget: {{ tmpl.suggested_budget | currency }}
+                </div>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="bb-card p-4 mb-4">
+        <h2 class="h6 fw-bold mb-3" style="color: var(--bb-navy);">2. Project Details</h2>
+        <div class="row g-3">
+          <div class="col-md-12">
+            <label for="projectName" class="form-label small fw-semibold">Project Name *</label>
+            <input type="text" class="form-control" id="projectName" name="name" value="{{ form.name or '' }}" placeholder="e.g., Atelier Clay Studio or Sarah's Wedding" required minlength="3">
+          </div>
+          <div class="col-md-6">
+            <label for="estimatedBudget" class="form-label small fw-semibold">Estimated Budget ($) *</label>
+            <input type="number" step="0.01" min="1" class="form-control" id="estimatedBudget" name="estimated_budget" value="{{ form.estimated_budget or templates[preselect_template].suggested_budget }}" required>
+          </div>
+          <div class="col-md-6">
+            <label for="projectLocation" class="form-label small fw-semibold">Project Location (City) *</label>
+            <input type="text" class="form-control" id="projectLocation" name="location" value="{{ form.location or current_user.location or 'Bengaluru' }}" placeholder="e.g., Bengaluru, Mumbai, Delhi" required>
+          </div>
+          <div class="col-12">
+            <label for="projectDescription" class="form-label small fw-semibold">Project Description</label>
+            <textarea class="form-control" id="projectDescription" name="description" rows="3" placeholder="Describe your goals, guest count, timeline, or studio vision...">{{ form.description or '' }}</textarea>
+          </div>
+        </div>
+      </div>
+
+      <div class="bb-card p-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <div>
+            <h2 class="h6 fw-bold mb-0" style="color: var(--bb-navy);">3. Select Required Resources (Smart Project Kit)</h2>
+            <small class="text-muted">Auto-generated based on your chosen template. Uncheck any items you don't need.</small>
+          </div>
+        </div>
+
+        <div id="templateKitChecklist" class="row g-2"></div>
+
+        <div id="customKitBuilder" style="display: none;">
+          <div id="customRows" class="d-grid gap-2 mb-2"></div>
+          <button type="button" class="btn btn-bb-outline btn-sm" id="addCustomRowBtn">+ Add Custom Requirement</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-4">
+      <div class="bb-card p-4 position-sticky" style="top: 84px;">
+        <h3 class="h6 fw-bold mb-3" style="color: var(--bb-navy);">Project Launch Summary</h3>
+        <div class="small text-muted mb-2">Selected Blueprint</div>
+        <div class="fw-bold mb-3" id="summaryTemplateName">{{ templates[preselect_template].name }}</div>
+
+        <div class="p-3 rounded-3 mb-3" style="background: #F8FAFC; border: 1px solid var(--bb-border);">
+          <div class="small text-muted">What happens next:</div>
+          <ul class="small ps-3 mb-0 mt-1 d-grid gap-1 text-muted">
+            <li>Your Smart Project Kit is saved to SQLite</li>
+            <li>Matching providers are ranked automatically</li>
+            <li>Budget Tracker activates with real-time alerts</li>
+          </ul>
+        </div>
+
+        <button type="submit" class="btn btn-bb-teal w-100 py-2 fw-semibold">Save &amp; Launch Project</button>
+        <a href="{{ url_for('projects.dashboard') }}" class="btn btn-bb-outline w-100 mt-2">Cancel</a>
+      </div>
+    </div>
+  </div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const TEMPLATES_DATA = {{ templates | tojson }};
+  const RESOURCE_CATS = {{ resource_categories | tojson }};
+
+  const templateCards = document.querySelectorAll('.bb-template-option');
+  const templateInput = document.getElementById('templateKeyInput');
+  const categorySelect = document.getElementById('categorySelect');
+  const budgetInput = document.getElementById('estimatedBudget');
+  const summaryName = document.getElementById('summaryTemplateName');
+  const checklistWrap = document.getElementById('templateKitChecklist');
+  const customBuilder = document.getElementById('customKitBuilder');
+  const customRows = document.getElementById('customRows');
+  const addCustomRowBtn = document.getElementById('addCustomRowBtn');
+
+  function addCustomRow(nameVal = '', catVal = RESOURCE_CATS[0], costVal = '500') {
+    const row = document.createElement('div');
+    row.className = 'row g-2 align-items-center';
+    const catOptions = RESOURCE_CATS.map(c => `<option value="${c}" ${c === catVal ? 'selected' : ''}>${c}</option>`).join('');
+    row.innerHTML = `
+      <div class="col-md-5"><input type="text" class="form-control form-control-sm" name="custom_item_name" value="${nameVal}" placeholder="Resource item name"></div>
+      <div class="col-md-4"><select class="form-select form-select-sm" name="custom_item_category">${catOptions}</select></div>
+      <div class="col-md-2"><input type="number" step="0.01" min="0" class="form-control form-control-sm" name="custom_item_cost" value="${costVal}" placeholder="Cost"></div>
+      <div class="col-md-1"><button type="button" class="btn btn-sm btn-outline-danger w-100 remove-custom-row">&times;</button></div>
+    `;
+    row.querySelector('.remove-custom-row').addEventListener('click', () => row.remove());
+    customRows.appendChild(row);
+  }
+
+  function renderKitPreview(key) {
+    const tmpl = TEMPLATES_DATA[key] || TEMPLATES_DATA['custom'];
+    summaryName.textContent = tmpl.name;
+    categorySelect.value = tmpl.category;
+
+    if (key === 'custom') {
+      checklistWrap.style.display = 'none';
+      customBuilder.style.display = 'block';
+      if (customRows.children.length === 0) {
+        addCustomRow('Primary Venue or Space', 'Venues & Spaces', '1500');
+        addCustomRow('Core Equipment & Supplies', 'Raw Materials & Supplies', '1200');
+      }
+    } else {
+      customBuilder.style.display = 'none';
+      checklistWrap.style.display = 'flex';
+      checklistWrap.innerHTML = tmpl.kit_items.map((item, idx) => `
+        <div class="col-md-6">
+          <label class="d-flex align-items-start gap-2 p-2 rounded border bg-white h-100" style="cursor:pointer;">
+            <input class="form-check-input mt-1" type="checkbox" name="selected_resources" value="${item.item_name}" checked>
+            <div class="small">
+              <div class="fw-semibold">${item.item_name}</div>
+              <div class="text-muted" style="font-size:0.75rem;">${item.resource_category} &middot; Est. $${Number(item.estimated_cost).toLocaleString()}</div>
+            </div>
+          </label>
+        </div>
+      `).join('');
+    }
+  }
+
+  templateCards.forEach((card) => {
+    card.addEventListener('click', () => {
+      templateCards.forEach(c => c.classList.remove('selected'));
+      card.classList.add('selected');
+      const key = card.dataset.template;
+      templateInput.value = key;
+      budgetInput.value = card.dataset.budget;
+      renderKitPreview(key);
+    });
+  });
+
+  if (addCustomRowBtn) {
+    addCustomRowBtn.addEventListener('click', () => addCustomRow());
+  }
+
+  renderKitPreview(templateInput.value || 'ceramics');
+</script>
+{% endblock %}

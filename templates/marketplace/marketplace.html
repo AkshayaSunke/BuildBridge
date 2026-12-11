@@ -1,0 +1,319 @@
+{% extends "dashboard_base.html" %}
+{% block title %}Resource Marketplace — BuildBridge{% endblock %}
+{% block page_title %}Resource Marketplace{% endblock %}
+{% block page_subtitle %}
+  <small class="text-muted">
+    {% if selected_project %}
+      Smart Matched for <strong>{{ selected_project.name }}</strong> ({{ selected_project.location }} &middot; {{ selected_project.estimated_budget | currency }})
+    {% else %}
+      Discover vetted equipment, suppliers, venues, and specialists
+    {% endif %}
+  </small>
+{% endblock %}
+
+{% block head_extra %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+{% endblock %}
+
+{% block topbar_actions %}
+<div class="d-flex gap-2">
+  <button type="button" class="btn btn-bb-outline btn-sm d-inline-flex align-items-center gap-1" id="toggleMapBtn">
+    <i data-lucide="map-pin" width="15"></i> Toggle Map
+  </button>
+  <a href="{{ url_for('marketplace.compare') }}" class="btn btn-bb-primary btn-sm">Compare Providers</a>
+</div>
+{% endblock %}
+
+{% block content %}
+<!-- Search & Smart Match Filters -->
+<div class="bb-card p-4 mb-4">
+  <form method="GET" action="{{ url_for('marketplace.marketplace') }}" class="row g-3 align-items-end">
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold">Search Keyword</label>
+      <input type="text" class="form-control form-control-sm" name="q" value="{{ filters.q }}" placeholder="Kiln, flowers, DJ, catering...">
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold">Resource Category</label>
+      <select class="form-select form-select-sm" name="category">
+        <option value="">All Categories</option>
+        {% for cat in categories %}
+          <option value="{{ cat }}" {% if filters.category == cat %}selected{% endif %}>{{ cat }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold">Location</label>
+      <select class="form-select form-select-sm" name="location">
+        <option value="">All Cities</option>
+        {% for loc in locations %}
+          <option value="{{ loc }}" {% if filters.location == loc %}selected{% endif %}>{{ loc }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold">Max Price ($)</label>
+      <input type="number" step="1" min="0" class="form-control form-control-sm" name="max_price" value="{{ filters.max_price }}" placeholder="Any">
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold">Availability</label>
+      <select class="form-select form-select-sm" name="availability">
+        <option value="">Any</option>
+        {% for av in ['Available', 'Limited', 'Booked'] %}
+          <option value="{{ av }}" {% if filters.availability == av %}selected{% endif %}>{{ av }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    {% if user_projects %}
+    <div class="col-md-4">
+      <label class="form-label small fw-semibold">Smart Match Project Context</label>
+      <select class="form-select form-select-sm" name="project_id">
+        <option value="0" {% if filters.project_id == 0 %}selected{% endif %}>General Browsing (No Project)</option>
+        {% for p in user_projects %}
+          <option value="{{ p.id }}" {% if filters.project_id == p.id %}selected{% endif %}>{{ p.name }} ({{ p.location }})</option>
+        {% endfor %}
+      </select>
+    </div>
+    {% endif %}
+
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold">Sort By</label>
+      <select class="form-select form-select-sm" name="sort">
+        <option value="smart" {% if filters.sort == 'smart' %}selected{% endif %}>Smart Match Score (Best Fit)</option>
+        <option value="price_asc" {% if filters.sort == 'price_asc' %}selected{% endif %}>Price: Low to High</option>
+        <option value="price_desc" {% if filters.sort == 'price_desc' %}selected{% endif %}>Price: High to Low</option>
+        <option value="rating" {% if filters.sort == 'rating' %}selected{% endif %}>Highest Rated</option>
+      </select>
+    </div>
+
+    <div class="col-md-5 d-flex gap-2 justify-content-md-end">
+      <button type="submit" class="btn btn-bb-teal btn-sm px-4">Apply Filters</button>
+      <a href="{{ url_for('marketplace.marketplace', project_id=0) }}" class="btn btn-bb-outline btn-sm">Reset</a>
+    </div>
+  </form>
+</div>
+
+<!-- OpenStreetMap Interactive Provider Map (Hidden until toggled) -->
+<div class="bb-card p-3 mb-4" id="mapWrapper" style="display: none;">
+  <div class="d-flex justify-content-between align-items-center mb-2">
+    <h2 class="h6 fw-bold mb-0" style="color: var(--bb-navy);">Provider Locations Map (OpenStreetMap)</h2>
+    <small class="text-muted">Click any pin to inspect price &amp; availability</small>
+  </div>
+  <div id="marketplaceMap"></div>
+</div>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div class="small text-muted">Showing <strong>{{ resources | length }}</strong> vetted resource listings</div>
+</div>
+
+{% if resources %}
+  <div class="row g-4">
+    {% for r in resources %}
+      {% set res_reviews = reviews_by_res.get(r.id, []) %}
+      <div class="col-md-6 col-xl-4">
+        <div class="bb-card bb-card-hover p-4 h-100 d-flex flex-column">
+          <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+            <span class="bb-badge bb-badge-match">{{ r.match_score }}% Match</span>
+            <span class="bb-badge bb-badge-{{ r.availability|lower }}">{{ r.availability }}</span>
+          </div>
+
+          <h3 class="h6 fw-bold mb-1" style="color: var(--bb-navy);">{{ r.title }}</h3>
+          <div class="small text-muted mb-2">
+            <strong>{{ r.provider_name }}</strong> &middot; {{ r.location }}
+          </div>
+          <div class="mb-2">
+            <span class="bb-badge bb-badge-neutral">{{ r.resource_category }}</span>
+            {% for reason in r.match_reasons %}
+              <span class="bb-badge bb-badge-completed" style="font-size: 0.68rem;">{{ reason }}</span>
+            {% endfor %}
+          </div>
+
+          <p class="small text-muted flex-grow-1 mb-3">{{ r.description }}</p>
+
+          <div class="small text-muted mb-3">
+            <div><i data-lucide="mail" width="13"></i> {{ r.contact_email }}{% if r.contact_phone %} &middot; {{ r.contact_phone }}{% endif %}</div>
+          </div>
+
+          <div class="d-flex justify-content-between align-items-center pt-3 border-top mb-3">
+            <div>
+              <span class="fw-bold fs-5" style="color: var(--bb-navy);">{{ r.price | currency }}</span>
+              <span class="small text-muted">{{ r.price_unit }}</span>
+            </div>
+            <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none fw-semibold text-dark" data-bs-toggle="modal" data-bs-target="#reviewsModal{{ r.id }}">
+              <i data-lucide="star" width="14" class="text-warning"></i> {{ r.rating }} ({{ r.review_count }})
+            </button>
+          </div>
+
+          <div class="d-flex align-items-center justify-content-between gap-2">
+            <label class="form-check-label small d-flex align-items-center gap-1" style="cursor: pointer;">
+              <input type="checkbox" class="form-check-input bb-compare-check" value="{{ r.id }}">
+              Compare
+            </label>
+            {% if current_user and current_user.role in ['user', 'admin'] %}
+              <button type="button" class="btn btn-bb-teal btn-sm" data-bs-toggle="modal" data-bs-target="#requestModal{{ r.id }}">
+                Send Request
+              </button>
+            {% elif not current_user %}
+              <a href="{{ url_for('auth.login', next=request.full_path) }}" class="btn btn-bb-outline btn-sm">Sign in to Request</a>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      <!-- Send Request Modal -->
+      {% if current_user and current_user.role in ['user', 'admin'] %}
+      <div class="modal fade" id="requestModal{{ r.id }}" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+          <div class="modal-content">
+            <form method="POST" action="{{ url_for('requests_bp.create_request') }}">
+              <input type="hidden" name="resource_id" value="{{ r.id }}">
+              <div class="modal-header">
+                <h5 class="modal-title fw-bold">Send Request to {{ r.provider_name }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+              </div>
+              <div class="modal-body d-grid gap-3">
+                <div class="p-2 rounded bg-light border small">
+                  <strong>{{ r.title }}</strong> &middot; Listed at {{ r.price | currency }} {{ r.price_unit }}
+                </div>
+                {% if user_projects %}
+                  <div>
+                    <label class="form-label small fw-semibold">Attach to Project *</label>
+                    <select class="form-select" name="project_id" required>
+                      {% for p in user_projects %}
+                        <option value="{{ p.id }}" {% if selected_project and selected_project.id == p.id %}selected{% endif %}>{{ p.name }} ({{ p.location }})</option>
+                      {% endfor %}
+                    </select>
+                  </div>
+                  <div class="row g-2">
+                    <div class="col-6">
+                      <label class="form-label small fw-semibold">Proposed / Quoted Budget ($)</label>
+                      <input type="number" step="0.01" min="0" class="form-control" name="quoted_price" value="{{ r.price }}">
+                    </div>
+                    <div class="col-6">
+                      <label class="form-label small fw-semibold">Target Date</label>
+                      <input type="date" class="form-control" name="requested_date">
+                    </div>
+                  </div>
+                  <div>
+                    <label class="form-label small fw-semibold">Message to Provider</label>
+                    <textarea class="form-control" name="message" rows="3" placeholder="Share quantity, delivery address, or customization details..."></textarea>
+                  </div>
+                {% else %}
+                  <div class="alert alert-info mb-0 small">
+                    You don't have any projects yet. <a href="{{ url_for('projects.create_project') }}" class="fw-bold">Create a project first</a> to attach this request.
+                  </div>
+                {% endif %}
+              </div>
+              <div class="modal-footer">
+                <button type="button" class="btn btn-bb-outline" data-bs-dismiss="modal">Cancel</button>
+                {% if user_projects %}
+                  <button type="submit" class="btn btn-bb-teal">Submit Request</button>
+                {% endif %}
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+      {% endif %}
+
+      <!-- Reviews Modal -->
+      <div class="modal fade" id="reviewsModal{{ r.id }}" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+          <div class="modal-content">
+            <div class="modal-header">
+              <h5 class="modal-title fw-bold">Reviews — {{ r.title }}</h5>
+              <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+              {% if res_reviews %}
+                <div class="d-grid gap-2 mb-3">
+                  {% for rv in res_reviews %}
+                    <div class="p-2 rounded border bg-light small">
+                      <div class="d-flex justify-content-between fw-semibold">
+                        <span>{{ rv.reviewer_name }}</span>
+                        <span>{{ rv.rating }} / 5 ★</span>
+                      </div>
+                      <div class="text-muted mt-1">{{ rv.comment }}</div>
+                    </div>
+                  {% endfor %}
+                </div>
+              {% else %}
+                <p class="small text-muted">No written reviews yet. Rating: {{ r.rating }}/5 from {{ r.review_count }} verified bookings.</p>
+              {% endif %}
+
+              {% if current_user %}
+                <form method="POST" action="{{ url_for('marketplace.add_review', resource_id=r.id) }}" class="border-top pt-3 d-grid gap-2">
+                  <div class="small fw-semibold">Add Your Review</div>
+                  <select name="rating" class="form-select form-select-sm">
+                    <option value="5">5 - Excellent</option>
+                    <option value="4">4 - Very Good</option>
+                    <option value="3">3 - Good</option>
+                    <option value="2">2 - Fair</option>
+                    <option value="1">1 - Poor</option>
+                  </select>
+                  <textarea name="comment" class="form-control form-control-sm" rows="2" placeholder="Write your feedback..." required minlength="4"></textarea>
+                  <button type="submit" class="btn btn-bb-primary btn-sm">Publish Review</button>
+                </form>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="bb-card p-5 text-center">
+    <h3 class="h5 fw-bold mb-2">No resources match those filters</h3>
+    <p class="text-muted mb-3">Try broadening your price ceiling, location, or category search.</p>
+    <a href="{{ url_for('marketplace.marketplace', project_id=0) }}" class="btn btn-bb-outline">Clear Filters</a>
+  </div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+  const MAP_RESOURCES = [
+    {% for r in resources %}
+      {
+        title: {{ r.title | tojson }},
+        provider: {{ r.provider_name | tojson }},
+        price: {{ (r.price | currency) | tojson }},
+        location: {{ r.location | tojson }},
+        availability: {{ r.availability | tojson }},
+        lat: {{ r.latitude or 12.9716 }},
+        lng: {{ r.longitude or 77.5946 }}
+      },
+    {% endfor %}
+  ];
+
+  let mapInstance = null;
+  const toggleBtn = document.getElementById('toggleMapBtn');
+  const mapWrapper = document.getElementById('mapWrapper');
+
+  if (toggleBtn && mapWrapper) {
+    toggleBtn.addEventListener('click', () => {
+      const visible = mapWrapper.style.display !== 'none';
+      mapWrapper.style.display = visible ? 'none' : 'block';
+      if (!visible && !mapInstance && typeof L !== 'undefined') {
+        mapInstance = L.map('marketplaceMap').setView([15.5, 76.5], 5);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(mapInstance);
+
+        const markers = [];
+        MAP_RESOURCES.forEach((item) => {
+          const m = L.marker([item.lat, item.lng]).addTo(mapInstance);
+          m.bindPopup(`<strong>${item.title}</strong><br>${item.provider} (${item.location})<br><b>${item.price}</b> &middot; ${item.availability}`);
+          markers.push([item.lat, item.lng]);
+        });
+        if (markers.length > 0) {
+          mapInstance.fitBounds(markers, { padding: [30, 30], maxZoom: 12 });
+        }
+      } else if (!visible && mapInstance) {
+        setTimeout(() => mapInstance.invalidateSize(), 120);
+      }
+    });
+  }
+</script>
+{% endblock %}

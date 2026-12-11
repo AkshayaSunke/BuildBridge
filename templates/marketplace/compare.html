@@ -1,0 +1,142 @@
+{% extends "dashboard_base.html" %}
+{% block title %}Compare Providers — BuildBridge{% endblock %}
+{% block page_title %}Resource Comparison{% endblock %}
+{% block page_subtitle %}<small class="text-muted">Compare prices, ratings, locations, availability, and Smart Match scores side by side</small>{% endblock %}
+
+{% block topbar_actions %}
+<a href="{{ url_for('marketplace.marketplace') }}" class="btn btn-bb-outline btn-sm">Back to Marketplace</a>
+{% endblock %}
+
+{% block content %}
+<!-- Provider Selector Form -->
+<div class="bb-card p-4 mb-4">
+  <form method="GET" action="{{ url_for('marketplace.compare') }}" class="row g-2 align-items-end">
+    {% for slot in range(4) %}
+      <div class="col-md-3">
+        <label class="form-label small fw-semibold">Slot {{ slot + 1 }}</label>
+        <select name="id" class="form-select form-select-sm">
+          <option value="">-- Select Resource --</option>
+          {% for res in all_resources %}
+            <option value="{{ res.id }}" {% if slot < selected_ids|length and selected_ids[slot] == res.id %}selected{% endif %}>
+              {{ res.title[:36] }} ({{ res.price | currency }})
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+    {% endfor %}
+    <div class="col-12 d-flex justify-content-end gap-2 mt-2">
+      <button type="submit" class="btn btn-bb-teal btn-sm px-4">Update Comparison</button>
+    </div>
+  </form>
+</div>
+
+{% if compared %}
+  <div class="bb-card p-4">
+    <div class="table-responsive">
+      <table class="table table-bordered align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th style="width: 180px;">Comparison Criteria</th>
+            {% for r in compared %}
+              <th class="text-center">
+                <div class="fw-bold" style="color: var(--bb-navy);">{{ r.title }}</div>
+                <div class="small text-muted fw-normal">{{ r.provider_name }}</div>
+              </th>
+            {% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="fw-semibold small text-muted">Smart Match Score</td>
+            {% for r in compared %}
+              <td class="text-center">
+                <span class="bb-badge {% if r.match_score == best_score %}bb-badge-completed{% else %}bb-badge-match{% endif %}">
+                  {{ r.match_score }}% Match {% if r.match_score == best_score %}★ Best{% endif %}
+                </span>
+              </td>
+            {% endfor %}
+          </tr>
+          <tr>
+            <td class="fw-semibold small text-muted">Price</td>
+            {% for r in compared %}
+              <td class="text-center">
+                <span class="fw-bold fs-5 {% if r.price == best_price %}text-success{% endif %}">{{ r.price | currency }}</span>
+                <div class="small text-muted">{{ r.price_unit }}</div>
+                {% if r.price == best_price %}<span class="bb-badge bb-badge-accepted mt-1">Lowest Price</span>{% endif %}
+              </td>
+            {% endfor %}
+          </tr>
+          <tr>
+            <td class="fw-semibold small text-muted">Category</td>
+            {% for r in compared %}
+              <td class="text-center small">{{ r.resource_category }}</td>
+            {% endfor %}
+          </tr>
+          <tr>
+            <td class="fw-semibold small text-muted">Rating &amp; Reviews</td>
+            {% for r in compared %}
+              <td class="text-center">
+                <span class="fw-semibold">{{ r.rating }} / 5.0 ★</span>
+                <div class="small text-muted">({{ r.review_count }} reviews)</div>
+                {% if r.rating == best_rating %}<span class="bb-badge bb-badge-completed mt-1">Top Rated</span>{% endif %}
+              </td>
+            {% endfor %}
+          </tr>
+          <tr>
+            <td class="fw-semibold small text-muted">Location</td>
+            {% for r in compared %}
+              <td class="text-center small fw-medium">{{ r.location }}</td>
+            {% endfor %}
+          </tr>
+          <tr>
+            <td class="fw-semibold small text-muted">Availability</td>
+            {% for r in compared %}
+              <td class="text-center"><span class="bb-badge bb-badge-{{ r.availability|lower }}">{{ r.availability }}</span></td>
+            {% endfor %}
+          </tr>
+          <tr>
+            <td class="fw-semibold small text-muted">Contact Details</td>
+            {% for r in compared %}
+              <td class="text-center small">
+                <div>{{ r.contact_email }}</div>
+                <div class="text-muted">{{ r.contact_phone }}</div>
+              </td>
+            {% endfor %}
+          </tr>
+          <tr>
+            <td class="fw-semibold small text-muted">Overview</td>
+            {% for r in compared %}
+              <td class="small text-muted">{{ r.description }}</td>
+            {% endfor %}
+          </tr>
+          <tr>
+            <td class="fw-semibold small text-muted">Action</td>
+            {% for r in compared %}
+              <td class="text-center">
+                {% if current_user and current_user.role in ['user', 'admin'] and user_projects %}
+                  <form method="POST" action="{{ url_for('requests_bp.create_request') }}" class="d-grid gap-1">
+                    <input type="hidden" name="resource_id" value="{{ r.id }}">
+                    <input type="hidden" name="quoted_price" value="{{ r.price }}">
+                    <select name="project_id" class="form-select form-select-sm">
+                      {% for p in user_projects %}
+                        <option value="{{ p.id }}">{{ p.name }}</option>
+                      {% endfor %}
+                    </select>
+                    <button type="submit" class="btn btn-bb-teal btn-sm">Send Request</button>
+                  </form>
+                {% else %}
+                  <a href="{{ url_for('marketplace.marketplace') }}" class="btn btn-bb-outline btn-sm">View in Marketplace</a>
+                {% endif %}
+              </td>
+            {% endfor %}
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% else %}
+  <div class="bb-card p-5 text-center">
+    <p class="text-muted mb-0">Select at least 2 providers above to compare side-by-side.</p>
+  </div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,228 @@
+{% extends "dashboard_base.html" %}
+{% block title %}Budget Tracker — {{ project.name }}{% endblock %}
+{% block page_title %}Budget Tracker{% endblock %}
+{% block page_subtitle %}<small class="text-muted">Financial overview for <strong>{{ project.name }}</strong></small>{% endblock %}
+
+{% block topbar_actions %}
+<div class="d-flex gap-2 align-items-center flex-wrap">
+  <select class="form-select form-select-sm" style="width: auto;" onchange="window.location.href='/projects/' + this.value + '/budget'">
+    {% for p in all_projects %}
+      <option value="{{ p.id }}" {% if p.id == project.id %}selected{% endif %}>{{ p.name }}</option>
+    {% endfor %}
+  </select>
+  <a href="{{ url_for('projects.project_details', project_id=project.id) }}" class="btn btn-bb-outline btn-sm">Project Details</a>
+</div>
+{% endblock %}
+
+{% block content %}
+{% if budget.is_over_budget %}
+  <div class="alert alert-danger d-flex align-items-center gap-2 shadow-sm mb-4" role="alert">
+    <i data-lucide="alert-triangle" width="20"></i>
+    <div>
+      <strong>Budget Exceeded!</strong> Actual spending ({{ budget.actual_expenses | currency }}) has exceeded your estimated budget ({{ budget.estimated_budget | currency }}) by <strong>{{ (budget.actual_expenses - budget.estimated_budget) | currency }}</strong>.
+    </div>
+  </div>
+{% elif budget.is_projected_over_budget %}
+  <div class="alert alert-warning d-flex align-items-center gap-2 shadow-sm mb-4" role="alert">
+    <i data-lucide="alert-circle" width="20"></i>
+    <div>
+      <strong>Projected Overspend Warning:</strong> Including unpaid accepted provider orders, total projected spend ({{ budget.total_projected | currency }}) exceeds your estimated budget ({{ budget.estimated_budget | currency }}).
+    </div>
+  </div>
+{% elif budget.is_near_limit %}
+  <div class="alert alert-warning d-flex align-items-center gap-2 shadow-sm mb-4" role="alert">
+    <i data-lucide="info" width="20"></i>
+    <div>
+      <strong>Approaching Budget Limit:</strong> You have utilized {{ budget.utilization_pct }}% of your estimated project budget.
+    </div>
+  </div>
+{% endif %}
+
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-xl-3">
+    <div class="bb-stat-card">
+      <div class="small text-muted">Estimated Budget</div>
+      <div class="h4 fw-bold mb-1" style="color: var(--bb-navy);">{{ budget.estimated_budget | currency }}</div>
+      <form method="POST" action="{{ url_for('projects.update_budget_estimate', project_id=project.id) }}" class="d-flex gap-1 mt-2">
+        <input type="number" step="0.01" min="1" name="estimated_budget" class="form-control form-control-sm" value="{{ project.estimated_budget }}">
+        <button type="submit" class="btn btn-bb-outline btn-sm">Set</button>
+      </form>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="bb-stat-card">
+      <div class="small text-muted">Committed Resource Costs</div>
+      <div class="h4 fw-bold mb-1" style="color: var(--bb-navy);">{{ budget.committed_cost | currency }}</div>
+      <div class="small text-muted">Kit Estimate: {{ budget.planned_kit_cost | currency }}</div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="bb-stat-card">
+      <div class="small text-muted">Actual Expenses</div>
+      <div class="h4 fw-bold mb-1 {% if budget.is_over_budget %}text-danger{% else %}text-navy{% endif %}">{{ budget.actual_expenses | currency }}</div>
+      <div class="small text-muted">Utilization: <strong>{{ budget.utilization_pct }}%</strong></div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="bb-stat-card">
+      <div class="small text-muted">Remaining Budget</div>
+      <div class="h4 fw-bold mb-1 {% if budget.remaining_budget < 0 %}text-danger{% else %}text-success{% endif %}">{{ budget.remaining_budget | currency }}</div>
+      <div class="progress mt-2" style="height: 6px;">
+        <div class="progress-bar {% if budget.is_over_budget %}bg-danger{% endif %}" style="width: {{ [budget.utilization_pct, 100] | min }}%; {% if not budget.is_over_budget %}background-color: var(--bb-teal);{% endif %}"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Charts Row -->
+<div class="row g-4 mb-4">
+  <div class="col-lg-7">
+    <div class="bb-card p-4 h-100">
+      <h2 class="h6 fw-bold mb-3" style="color: var(--bb-navy);">Budget vs. Committed vs. Actual Spend</h2>
+      <div style="height: 270px;">
+        <canvas id="budgetBarChart"></canvas>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="bb-card p-4 h-100">
+      <h2 class="h6 fw-bold mb-3" style="color: var(--bb-navy);">Actual Spending by Category</h2>
+      {% if budget.category_totals %}
+        <div style="height: 270px;">
+          <canvas id="expenseDonutChart"></canvas>
+        </div>
+      {% else %}
+        <div class="d-flex align-items-center justify-content-center h-75 text-muted small">
+          Record an expense below to see your category breakdown chart.
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-5">
+    <div class="bb-card p-4 mb-4">
+      <h2 class="h6 fw-bold mb-3" style="color: var(--bb-navy);">Record New Expense</h2>
+      <form method="POST" action="{{ url_for('projects.add_expense', project_id=project.id) }}" class="d-grid gap-3">
+        <div>
+          <label class="form-label small fw-semibold">Expense Title *</label>
+          <input type="text" class="form-control form-control-sm" name="title" placeholder="e.g., Pottery Wheels Deposit" required minlength="2">
+        </div>
+        <div class="row g-2">
+          <div class="col-7">
+            <label class="form-label small fw-semibold">Category</label>
+            <select class="form-select form-select-sm" name="category">
+              {% for cat in resource_categories %}
+                <option value="{{ cat }}">{{ cat }}</option>
+              {% endfor %}
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div class="col-5">
+            <label class="form-label small fw-semibold">Amount ($) *</label>
+            <input type="number" step="0.01" min="0.01" class="form-control form-control-sm" name="amount" required>
+          </div>
+        </div>
+        <div>
+          <label class="form-label small fw-semibold">Date</label>
+          <input type="date" class="form-control form-control-sm" name="expense_date" value="{{ today }}">
+        </div>
+        <div>
+          <label class="form-label small fw-semibold">Notes</label>
+          <input type="text" class="form-control form-control-sm" name="notes" placeholder="Invoice #, vendor detail...">
+        </div>
+        <button type="submit" class="btn btn-bb-teal btn-sm">Add Expense</button>
+      </form>
+    </div>
+
+    {% set unpaid_accepted = [] %}
+    {% for r in project_requests %}
+      {% if r.status in ['Accepted', 'Completed'] and r.id not in paid_request_ids %}
+        {% set _ = unpaid_accepted.append(r) %}
+      {% endif %}
+    {% endfor %}
+    {% if unpaid_accepted %}
+      <div class="bb-card p-4">
+        <h2 class="h6 fw-bold mb-2" style="color: var(--bb-navy);">Accepted Orders Ready to Log</h2>
+        <p class="small text-muted mb-3">Quickly convert accepted provider quotes into recorded expenses.</p>
+        <div class="d-grid gap-2">
+          {% for r in unpaid_accepted %}
+            <form method="POST" action="{{ url_for('projects.add_expense', project_id=project.id) }}" class="d-flex justify-content-between align-items-center p-2 rounded border">
+              <input type="hidden" name="request_id" value="{{ r.id }}">
+              <input type="hidden" name="title" value="{{ r.resource_title }}">
+              <input type="hidden" name="category" value="{{ r.resource_category }}">
+              <input type="hidden" name="amount" value="{{ r.quoted_price }}">
+              <input type="hidden" name="expense_date" value="{{ today }}">
+              <input type="hidden" name="notes" value="Provider: {{ r.provider_name }}">
+              <div class="small">
+                <div class="fw-semibold">{{ r.resource_title }}</div>
+                <div class="text-muted">{{ r.quoted_price | currency }} &middot; {{ r.status }}</div>
+              </div>
+              <button type="submit" class="btn btn-bb-outline btn-sm">Log Expense</button>
+            </form>
+          {% endfor %}
+        </div>
+      </div>
+    {% endif %}
+  </div>
+
+  <div class="col-lg-7">
+    <div class="bb-card p-4">
+      <h2 class="h6 fw-bold mb-3" style="color: var(--bb-navy);">Expense Ledger</h2>
+      {% if expenses %}
+        <div class="table-responsive">
+          <table class="table bb-table mb-0">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Description</th>
+                <th>Category</th>
+                <th>Amount</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for exp in expenses %}
+                <tr>
+                  <td class="small text-muted">{{ exp.expense_date }}</td>
+                  <td>
+                    <div class="fw-semibold small">{{ exp.title }}</div>
+                    {% if exp.notes %}<div class="text-muted" style="font-size: 0.74rem;">{{ exp.notes }}</div>{% endif %}
+                  </td>
+                  <td><span class="bb-badge bb-badge-neutral">{{ exp.category }}</span></td>
+                  <td class="fw-bold">{{ exp.amount | currency }}</td>
+                  <td class="text-end">
+                    <form method="POST" action="{{ url_for('projects.delete_expense', project_id=project.id, expense_id=exp.id) }}" onsubmit="return confirm('Delete this expense?');">
+                      <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-2" style="font-size: 0.75rem;">Delete</button>
+                    </form>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="small text-muted mb-0">No expenses logged for this project yet.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    renderBudgetOverviewChart(
+      "budgetBarChart",
+      {{ budget.estimated_budget | tojson }},
+      {{ budget.committed_cost | tojson }},
+      {{ budget.actual_expenses | tojson }}
+    );
+    renderCategoryDonutChart(
+      "expenseDonutChart",
+      {{ budget.category_totals | tojson }}
+    );
+  });
+</script>
+{% endblock %}

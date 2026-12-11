@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+{% block title %}User Dashboard – BuildBridge{% endblock %}
+{% block page_heading %}User Dashboard{% endblock %}
+
+{% block topbar_actions %}
+<a href="{{ url_for('projects.create_project') }}" class="btn btn-teal btn-sm d-inline-flex align-items-center gap-1">
+  <i data-lucide="plus" style="width:16px;height:16px;"></i> New Project
+</a>
+{% endblock %}
+
+{% block content %}
+<!-- KPI Summary Row -->
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-xl-3">
+    <div class="bb-kpi">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="small text-muted fw-medium">Active Projects</span>
+        <span class="bb-kpi-icon bg-teal-soft"><i data-lucide="folder-kanban" style="width:20px;height:20px;"></i></span>
+      </div>
+      <div class="h3 fw-bold mb-0">{{ summary.project_count }}</div>
+      <div class="small text-muted mt-1">{{ summary.sourced_kit_items }} / {{ summary.total_kit_items }} kit items sourced</div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="bb-kpi">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="small text-muted fw-medium">Combined Budget</span>
+        <span class="bb-kpi-icon bg-primary bg-opacity-10 text-primary"><i data-lucide="wallet" style="width:20px;height:20px;"></i></span>
+      </div>
+      <div class="h3 fw-bold mb-0">{{ summary.total_budget|currency }}</div>
+      <div class="small text-muted mt-1">Spent: {{ summary.total_spent|currency }}</div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="bb-kpi">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="small text-muted fw-medium">Pending Requests</span>
+        <span class="bb-kpi-icon bg-warning bg-opacity-10 text-warning"><i data-lucide="clock" style="width:20px;height:20px;"></i></span>
+      </div>
+      <div class="h3 fw-bold mb-0">{{ summary.pending_requests }}</div>
+      <div class="small text-muted mt-1">Awaiting provider response</div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="bb-kpi">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="small text-muted fw-medium">Confirmed Bookings</span>
+        <span class="bb-kpi-icon bg-success bg-opacity-10 text-success"><i data-lucide="check-circle-2" style="width:20px;height:20px;"></i></span>
+      </div>
+      <div class="h3 fw-bold mb-0">{{ summary.accepted_requests }}</div>
+      <div class="small text-muted mt-1">Accepted &amp; completed</div>
+    </div>
+  </div>
+</div>
+
+<!-- Projects Grid -->
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h2 class="h5 fw-bold mb-0">Your Projects</h2>
+  <a href="{{ url_for('projects.create_project') }}" class="btn btn-outline-teal btn-sm">+ Create Project</a>
+</div>
+
+{% if project_cards %}
+<div class="row g-4 mb-5">
+  {% for card in project_cards %}
+  {% set p = card.project %}
+  <div class="col-md-6 col-xl-4">
+    <div class="bb-card bb-card-hover p-4 h-100 d-flex flex-column">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="badge bg-light text-navy border">{{ p.category }}</span>
+        <span class="bb-status bb-status-{{ p.status|lower|replace(' ', '') }}">{{ p.status }}</span>
+      </div>
+      <h3 class="h5 fw-bold mb-1">
+        <a href="{{ url_for('projects.project_detail', project_id=p.id) }}" class="text-decoration-none text-navy">{{ p.name }}</a>
+      </h3>
+      <div class="small text-muted mb-3">
+        <i data-lucide="map-pin" style="width:14px;height:14px;"></i> {{ p.location }}
+      </div>
+      <p class="small text-muted flex-grow-1 mb-3">{{ p.description[:105] }}{% if p.description|length > 105 %}...{% endif %}</p>
+
+      <!-- Smart Kit Progress -->
+      <div class="mb-3">
+        <div class="d-flex justify-content-between small mb-1">
+          <span class="text-muted">Smart Kit Progress</span>
+          <span class="fw-semibold">{{ card.kit_done }}/{{ card.kit_total }} ({{ card.kit_pct }}%)</span>
+        </div>
+        <div class="progress" style="height:6px;">
+          <div class="progress-bar bg-success" style="width:{{ card.kit_pct }}%;"></div>
+        </div>
+      </div>
+
+      <!-- Budget Progress -->
+      <div class="mb-3">
+        <div class="d-flex justify-content-between small mb-1">
+          <span class="text-muted">Budget Used</span>
+          <span class="fw-semibold {% if card.budget.is_over_budget %}text-danger{% endif %}">
+            {{ card.budget.actual_expenses|currency }} / {{ card.budget.estimated_budget|currency }}
+          </span>
+        </div>
+        <div class="progress" style="height:6px;">
+          <div class="progress-bar {% if card.budget.is_over_budget %}bg-danger{% else %}bg-info{% endif %}" style="width:{{ [card.budget.utilization_pct, 100]|min }}%;"></div>
+        </div>
+      </div>
+
+      <div class="d-flex gap-2 pt-3 border-top">
+        <a href="{{ url_for('projects.project_detail', project_id=p.id) }}" class="btn btn-navy btn-sm flex-grow-1">Open Project</a>
+        <a href="{{ url_for('projects.smart_kit', project_id=p.id) }}" class="btn btn-outline-secondary btn-sm">Kit</a>
+        <a href="{{ url_for('projects.budget_tracker', project_id=p.id) }}" class="btn btn-outline-secondary btn-sm">Budget</a>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="bb-card p-5 text-center mb-5">
+  <div class="bb-kpi-icon bg-teal-soft mx-auto mb-3"><i data-lucide="folder-plus" style="width:22px;height:22px;"></i></div>
+  <h3 class="h5 fw-bold mb-2">No Projects Yet</h3>
+  <p class="text-muted mb-3">Launch a Business, Event, or Custom project to generate your Smart Project Kit and match with providers.</p>
+  <a href="{{ url_for('projects.create_project') }}" class="btn btn-teal">Create Your First Project</a>
+</div>
+{% endif %}
+
+<!-- Recent Provider Requests -->
+<div class="bb-card overflow-hidden">
+  <div class="p-3 px-4 border-bottom d-flex justify-content-between align-items-center bg-white">
+    <h3 class="h6 fw-bold mb-0">Recent Provider Requests</h3>
+    <a href="{{ url_for('requests.list_requests') }}" class="small text-teal fw-semibold text-decoration-none">View All &rarr;</a>
+  </div>
+  {% if recent_requests %}
+  <div class="table-responsive">
+    <table class="table bb-table mb-0">
+      <thead>
+        <tr>
+          <th>Resource</th>
+          <th>Provider</th>
+          <th>Project</th>
+          <th>Quote</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for req in recent_requests %}
+        <tr>
+          <td class="fw-medium">{{ req.resource_title }}</td>
+          <td class="text-muted small">{{ req.provider_name }}</td>
+          <td class="small">{{ req.project_name }}</td>
+          <td class="fw-semibold">{{ req.quoted_price|currency }}</td>
+          <td><span class="bb-status bb-status-{{ req.status|lower }}">{{ req.status }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="p-4 text-center text-muted small">
+    No provider requests sent yet. Browse the <a href="{{ url_for('marketplace.index') }}" class="text-teal">Resource Marketplace</a> to request quotes.
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

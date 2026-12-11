@@ -1,0 +1,321 @@
+{% extends "base.html" %}
+{% block title %}BuildBridge – One Project. All Resources. One Platform.{% endblock %}
+
+{% block public_content %}
+<!-- Hero Section -->
+<section class="bb-hero">
+  <div class="container">
+    <div class="row align-items-center g-5">
+      <div class="col-lg-7">
+        <div class="bb-hero-badge mb-3">
+          <i data-lucide="sparkles" style="width:15px;height:15px;"></i>
+          <span>One Project. All Resources. One Platform.</span>
+        </div>
+        <h1 class="display-5 fw-bold mb-3">
+          Launch Any Business or Event With <span style="color:#5eead4;">Every Resource</span> Matched to Your Budget
+        </h1>
+        <p class="lead text-light opacity-75 mb-4" style="max-width:600px;">
+          BuildBridge connects founders, event planners, and creators with verified equipment suppliers, venues, talent, and vendors. Generate a Smart Project Kit, compare quotes side-by-side, and track every dollar in one workspace.
+        </p>
+        <div class="d-flex flex-wrap gap-3 mb-4">
+          {% if current_user %}
+            <a href="{{ url_for('projects.create_project') }}" class="btn btn-teal btn-lg px-4">
+              Start a Project <i data-lucide="arrow-right" class="ms-1" style="width:18px;height:18px;"></i>
+            </a>
+          {% else %}
+            <a href="{{ url_for('auth.register') }}" class="btn btn-teal btn-lg px-4">
+              Start Free Project <i data-lucide="arrow-right" class="ms-1" style="width:18px;height:18px;"></i>
+            </a>
+          {% endif %}
+          <a href="{{ url_for('marketplace.index') }}" class="btn btn-outline-light btn-lg px-4">
+            Browse Marketplace
+          </a>
+        </div>
+        <div class="row g-3 pt-2 border-top border-secondary border-opacity-25" style="max-width:520px;">
+          <div class="col-4">
+            <div class="h4 fw-bold mb-0 text-white">{{ stats.resources }}+</div>
+            <div class="small text-secondary">Verified Resources</div>
+          </div>
+          <div class="col-4">
+            <div class="h4 fw-bold mb-0 text-white">{{ stats.templates }} + Custom</div>
+            <div class="small text-secondary">Smart Project Kits</div>
+          </div>
+          <div class="col-4">
+            <div class="h4 fw-bold mb-0 text-white">{{ stats.providers }}</div>
+            <div class="small text-secondary">Active Providers</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-lg-5">
+        <div class="bb-hero-preview">
+          <div class="d-flex align-items-center justify-content-between mb-3">
+            <div>
+              <div class="small text-uppercase fw-semibold" style="color:#5eead4;">Smart Project Kit Preview</div>
+              <div class="h5 fw-bold mb-0 text-white">Terra &amp; Glaze Ceramics Studio</div>
+            </div>
+            <span class="badge bg-success bg-opacity-25 text-white border border-success border-opacity-50">96% Match</span>
+          </div>
+          <div class="vstack gap-2 mb-3">
+            <div class="d-flex justify-content-between align-items-center p-2 rounded" style="background:rgba(255,255,255,0.06);">
+              <span class="small text-white"><i data-lucide="check-circle-2" class="text-teal me-2" style="width:16px;height:16px;"></i>Digital Pro Studio Kiln (180L)</span>
+              <span class="small fw-semibold text-light">$3,650</span>
+            </div>
+            <div class="d-flex justify-content-between align-items-center p-2 rounded" style="background:rgba(255,255,255,0.06);">
+              <span class="small text-white"><i data-lucide="check-circle-2" class="text-teal me-2" style="width:16px;height:16px;"></i>Silent Pottery Wheels (2x)</span>
+              <span class="small fw-semibold text-light">$2,350</span>
+            </div>
+            <div class="d-flex justify-content-between align-items-center p-2 rounded" style="background:rgba(255,255,255,0.06);">
+              <span class="small text-white"><i data-lucide="clock" class="text-warning me-2" style="width:16px;height:16px;"></i>Stoneware &amp; Porcelain Clay (500kg)</span>
+              <span class="small fw-semibold text-light">$1,250</span>
+            </div>
+          </div>
+          <div class="d-flex justify-content-between small text-light opacity-75 mb-1">
+            <span>Budget Utilization</span>
+            <span>$5,605 / $12,000 (47%)</span>
+          </div>
+          <div class="progress" style="height:8px;background:rgba(255,255,255,0.12);">
+            <div class="progress-bar" style="width:47%;background:#14b8a6;"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Project Categories & Templates -->
+<section class="py-5" id="categories">
+  <div class="container py-3">
+    <div class="text-center mb-5">
+      <span class="badge bg-teal-soft px-3 py-2 mb-2">Project Blueprints</span>
+      <h2 class="fw-bold mb-2">Choose a Category or Start Custom</h2>
+      <p class="text-muted mx-auto" style="max-width:620px;">
+        Pick any ready-made template to auto-generate your Smart Project Kit checklist and instantly match with vetted providers.
+      </p>
+    </div>
+
+    <!-- Business & Entrepreneurship -->
+    <div class="mb-5">
+      <div class="d-flex align-items-center justify-content-between mb-3">
+        <div class="d-flex align-items-center gap-2">
+          <span class="bb-kpi-icon bg-teal-soft"><i data-lucide="briefcase" style="width:20px;height:20px;"></i></span>
+          <div>
+            <h3 class="h5 fw-bold mb-0">Business &amp; Entrepreneurship</h3>
+            <small class="text-muted">Launch studios, retail ventures, and hospitality spaces</small>
+          </div>
+        </div>
+      </div>
+      <div class="row g-4">
+        {% for tpl in business_templates %}
+        <div class="col-md-4">
+          <div class="bb-card bb-card-hover p-4 h-100 d-flex flex-column">
+            <div class="d-flex justify-content-between align-items-start mb-3">
+              <div class="bb-kpi-icon bg-teal-soft">
+                <i data-lucide="{{ tpl.icon }}" style="width:20px;height:20px;"></i>
+              </div>
+              <span class="badge bg-light text-dark border">Est. {{ tpl.suggested_budget|currency }}</span>
+            </div>
+            <h4 class="h5 fw-bold mb-2">{{ tpl.name }}</h4>
+            <p class="text-muted small mb-3 flex-grow-1">{{ tpl.summary }}</p>
+            <div class="mb-3">
+              <div class="small fw-semibold text-navy mb-1">Includes {{ tpl.kit_items|length }} Kit Essentials:</div>
+              <div class="d-flex flex-wrap gap-1">
+                {% for item in tpl.kit_items[:4] %}
+                  <span class="badge bg-light text-secondary border fw-normal">{{ item.item_name }}</span>
+                {% endfor %}
+                {% if tpl.kit_items|length > 4 %}
+                  <span class="badge bg-light text-secondary border fw-normal">+{{ tpl.kit_items|length - 4 }} more</span>
+                {% endif %}
+              </div>
+            </div>
+            <a href="{{ url_for('projects.create_project', template=tpl.key) }}" class="btn btn-outline-teal btn-sm w-100">
+              Use {{ tpl.name }} Template
+            </a>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Events & Celebrations -->
+    <div class="mb-4">
+      <div class="d-flex align-items-center justify-content-between mb-3">
+        <div class="d-flex align-items-center gap-2">
+          <span class="bb-kpi-icon bg-primary bg-opacity-10 text-primary"><i data-lucide="sparkles" style="width:20px;height:20px;"></i></span>
+          <div>
+            <h3 class="h5 fw-bold mb-0">Events &amp; Celebrations</h3>
+            <small class="text-muted">Plan ceremonies, milestone parties, and weddings smoothly</small>
+          </div>
+        </div>
+      </div>
+      <div class="row g-4">
+        {% for tpl in event_templates %}
+        <div class="col-md-4">
+          <div class="bb-card bb-card-hover p-4 h-100 d-flex flex-column">
+            <div class="d-flex justify-content-between align-items-start mb-3">
+              <div class="bb-kpi-icon bg-primary bg-opacity-10 text-primary">
+                <i data-lucide="{{ tpl.icon }}" style="width:20px;height:20px;"></i>
+              </div>
+              <span class="badge bg-light text-dark border">Est. {{ tpl.suggested_budget|currency }}</span>
+            </div>
+            <h4 class="h5 fw-bold mb-2">{{ tpl.name }}</h4>
+            <p class="text-muted small mb-3 flex-grow-1">{{ tpl.summary }}</p>
+            <div class="mb-3">
+              <div class="small fw-semibold text-navy mb-1">Includes {{ tpl.kit_items|length }} Kit Essentials:</div>
+              <div class="d-flex flex-wrap gap-1">
+                {% for item in tpl.kit_items[:4] %}
+                  <span class="badge bg-light text-secondary border fw-normal">{{ item.item_name }}</span>
+                {% endfor %}
+                {% if tpl.kit_items|length > 4 %}
+                  <span class="badge bg-light text-secondary border fw-normal">+{{ tpl.kit_items|length - 4 }} more</span>
+                {% endif %}
+              </div>
+            </div>
+            <a href="{{ url_for('projects.create_project', template=tpl.key) }}" class="btn btn-outline-teal btn-sm w-100">
+              Use {{ tpl.name }} Template
+            </a>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Custom Project Banner -->
+    <div class="bb-card p-4 d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 bg-white">
+      <div class="d-flex align-items-center gap-3">
+        <div class="bb-kpi-icon bg-navy text-white" style="background:var(--bb-navy);">
+          <i data-lucide="sliders" style="width:20px;height:20px;"></i>
+        </div>
+        <div>
+          <h4 class="h5 fw-bold mb-1">Building Something Unique? Start a Custom Project</h4>
+          <p class="text-muted small mb-0">Create your own resource checklist, set a custom budget, and let our matching engine find providers.</p>
+        </div>
+      </div>
+      <a href="{{ url_for('projects.create_project', template='custom') }}" class="btn btn-navy px-4 flex-shrink-0">
+        Create Custom Project
+      </a>
+    </div>
+  </div>
+</section>
+
+<!-- How It Works -->
+<section class="py-5 bg-white border-top border-bottom" id="how-it-works">
+  <div class="container py-3">
+    <div class="text-center mb-5">
+      <span class="badge bg-teal-soft px-3 py-2 mb-2">Workflow</span>
+      <h2 class="fw-bold mb-2">How BuildBridge Works</h2>
+      <p class="text-muted">From initial concept to booked providers and budget control in four clear steps.</p>
+    </div>
+    <div class="row g-4">
+      <div class="col-md-6 col-lg-3">
+        <div class="bb-card p-4 h-100">
+          <div class="text-teal fw-bold small mb-2">STEP 01</div>
+          <h5 class="fw-bold mb-2">Create Project &amp; Budget</h5>
+          <p class="text-muted small mb-0">Pick a Business, Event, or Custom template, enter your target budget, and set your city.</p>
+        </div>
+      </div>
+      <div class="col-md-6 col-lg-3">
+        <div class="bb-card p-4 h-100">
+          <div class="text-teal fw-bold small mb-2">STEP 02</div>
+          <h5 class="fw-bold mb-2">Auto Smart Project Kit</h5>
+          <p class="text-muted small mb-0">Receive a dynamic checklist of required equipment, talent, and supplies you can customize anytime.</p>
+        </div>
+      </div>
+      <div class="col-md-6 col-lg-3">
+        <div class="bb-card p-4 h-100">
+          <div class="text-teal fw-bold small mb-2">STEP 03</div>
+          <h5 class="fw-bold mb-2">Match &amp; Compare</h5>
+          <p class="text-muted small mb-0">Our scoring algorithm ranks providers by category, budget, location, availability, and ratings.</p>
+        </div>
+      </div>
+      <div class="col-md-6 col-lg-3">
+        <div class="bb-card p-4 h-100">
+          <div class="text-teal fw-bold small mb-2">STEP 04</div>
+          <h5 class="fw-bold mb-2">Book &amp; Track Expenses</h5>
+          <p class="text-muted small mb-0">Send requests directly to providers, track acceptances, and monitor spending with Chart.js alerts.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Featured Providers -->
+<section class="py-5">
+  <div class="container py-3">
+    <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-end mb-4 gap-2">
+      <div>
+        <span class="badge bg-teal-soft px-3 py-2 mb-2">Verified Marketplace</span>
+        <h2 class="fw-bold mb-0">Featured Resource Providers</h2>
+      </div>
+      <a href="{{ url_for('marketplace.index') }}" class="btn btn-outline-teal btn-sm">
+        Explore All Providers <i data-lucide="arrow-right" style="width:15px;height:15px;"></i>
+      </a>
+    </div>
+
+    <div class="row g-4">
+      {% for res in featured_resources %}
+      <div class="col-md-6 col-lg-4">
+        <div class="bb-card bb-card-hover p-4 h-100 d-flex flex-column">
+          <div class="d-flex justify-content-between align-items-start mb-2">
+            <span class="badge bg-light text-navy border">{{ res.resource_category }}</span>
+            <span class="bb-status bb-status-{{ res.availability|lower }}">{{ res.availability }}</span>
+          </div>
+          <h5 class="fw-bold mb-1">
+            <a href="{{ url_for('marketplace.resource_detail', resource_id=res.id) }}" class="text-decoration-none text-navy">
+              {{ res.title }}
+            </a>
+          </h5>
+          <div class="small text-muted mb-2">{{ res.provider_name }} &bull; {{ res.location }}</div>
+          <p class="text-muted small flex-grow-1 mb-3">{{ res.description[:110] }}{% if res.description|length > 110 %}...{% endif %}</p>
+          <div class="d-flex justify-content-between align-items-center pt-3 border-top">
+            <div>
+              <span class="h6 fw-bold text-navy mb-0">{{ res.price|currency }}</span>
+              <span class="small text-muted">{{ res.price_unit }}</span>
+            </div>
+            <div class="small fw-semibold text-warning">
+              &#9733; {{ "%.1f"|format(res.rating) }} <span class="text-muted fw-normal">({{ res.review_count }})</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<!-- Provider CTA -->
+<section class="py-5 bg-white border-top">
+  <div class="container">
+    <div class="bb-card p-4 p-lg-5 d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-4" style="background:var(--bb-navy);color:#fff;">
+      <div>
+        <h3 class="fw-bold mb-2">Are You a Supplier, Venue, or Service Provider?</h3>
+        <p class="text-light opacity-75 mb-0">List your equipment, space, or services on BuildBridge and receive qualified project requests directly.</p>
+      </div>
+      <a href="{{ url_for('auth.register', role='provider') }}" class="btn btn-teal btn-lg px-4 flex-shrink-0">
+        Join as Provider
+      </a>
+    </div>
+  </div>
+</section>
+
+<!-- Footer -->
+<footer class="bb-footer">
+  <div class="container">
+    <div class="row g-4 align-items-center">
+      <div class="col-md-6">
+        <div class="bb-brand text-white mb-2">
+          <span class="bb-brand-icon"><i data-lucide="layers" style="width:18px;height:18px;"></i></span>
+          <span>BuildBridge</span>
+        </div>
+        <div class="small">One Project. All Resources. One Platform.</div>
+      </div>
+      <div class="col-md-6 text-md-end small d-flex flex-wrap justify-content-md-end gap-3">
+        <a href="{{ url_for('marketplace.index') }}">Marketplace</a>
+        <a href="{{ url_for('marketplace.compare') }}">Compare</a>
+        <a href="{{ url_for('auth.login') }}">Sign In</a>
+        <a href="{{ url_for('auth.register') }}">Register</a>
+      </div>
+    </div>
+  </div>
+</footer>
+{% endblock %}

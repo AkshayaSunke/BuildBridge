@@ -1,0 +1,217 @@
+{% extends "base.html" %}
+{% block title %}Request Management – BuildBridge{% endblock %}
+{% block page_heading %}Request Management{% endblock %}
+
+{% block topbar_actions %}
+<a href="{{ url_for('marketplace.index') }}" class="btn btn-teal btn-sm">+ Find More Providers</a>
+{% endblock %}
+
+{% block content %}
+<!-- Status Filter Pills & Project Filter -->
+<div class="bb-card p-3 mb-4 d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+  <div class="d-flex flex-wrap gap-2">
+    {% for st in ['All', 'Pending', 'Accepted', 'Rejected', 'Completed'] %}
+      <a href="{{ url_for('requests.list_requests', status=st, project_id=project_filter) }}"
+         class="btn btn-sm {% if status_filter == st %}btn-navy{% else %}btn-outline-secondary{% endif %}">
+        {{ st }} <span class="badge bg-light text-dark ms-1">{{ status_counts.get(st, 0) }}</span>
+      </a>
+    {% endfor %}
+  </div>
+
+  <form method="GET" action="{{ url_for('requests.list_requests') }}" class="d-flex align-items-center gap-2">
+    <input type="hidden" name="status" value="{{ status_filter }}" />
+    <select name="project_id" class="form-select form-select-sm" style="width:auto;" onchange="this.form.submit()">
+      <option value="">All Projects</option>
+      {% for p in user_projects %}
+        <option value="{{ p.id }}" {% if project_filter == p.id %}selected{% endif %}>{{ p.name }}</option>
+      {% endfor %}
+    </select>
+  </form>
+</div>
+
+<!-- Requests List -->
+{% if requests_list %}
+<div class="vstack gap-3">
+  {% for req in requests_list %}
+  <div class="bb-card p-4">
+    <div class="row g-3 align-items-center">
+      <div class="col-lg-5">
+        <div class="d-flex align-items-center gap-2 mb-1">
+          <span class="bb-status bb-status-{{ req.status|lower }}">{{ req.status }}</span>
+          <span class="badge bg-light text-dark border">{{ req.resource_category }}</span>
+          {% if req.requirement_name %}
+            <span class="badge bg-teal-soft">Kit: {{ req.requirement_name }}</span>
+          {% endif %}
+        </div>
+        <h3 class="h5 fw-bold mb-1">
+          <a href="{{ url_for('marketplace.resource_detail', resource_id=req.resource_id) }}" class="text-decoration-none text-navy">{{ req.resource_title }}</a>
+        </h3>
+        <div class="small text-muted">
+          Provider: <strong>{{ req.provider_name }}</strong> ({{ req.resource_location }}) &bull;
+          Project: <a href="{{ url_for('projects.project_detail', project_id=req.project_id) }}" class="text-teal text-decoration-none fw-semibold">{{ req.project_name }}</a>
+        </div>
+        {% if req.message %}
+          <div class="small text-secondary mt-2"><strong>Your Note:</strong> "{{ req.message }}"</div>
+        {% endif %}
+        {% if req.provider_response %}
+          <div class="small mt-2 p-2 rounded bg-teal-soft">
+            <strong>Provider Response:</strong> {{ req.provider_response }}
+          </div>
+        {% endif %}
+      </div>
+
+      <div class="col-lg-3">
+        <div class="small text-muted">Quoted Price</div>
+        <div class="h5 fw-bold text-navy mb-1">{{ req.quoted_price|currency }}</div>
+        <div class="small text-muted">Needed by: {{ req.requested_date or 'Flexible' }}</div>
+        {% if req.status in ('Accepted', 'Completed') %}
+          <div class="small text-muted mt-1">{{ req.contact_email }} {{ req.contact_phone }}</div>
+        {% endif %}
+      </div>
+
+      <div class="col-lg-4 text-lg-end">
+        <div class="d-flex flex-wrap justify-content-lg-end gap-2">
+          {% if req.status == 'Pending' %}
+            <form method="POST" action="{{ url_for('requests.cancel_request', req_id=req.id) }}"
+                  onsubmit="return confirm('Withdraw this pending request?');">
+              <button type="submit" class="btn btn-outline-danger btn-sm">Withdraw</button>
+            </form>
+          {% endif %}
+
+          {% if req.status == 'Accepted' %}
+            <form method="POST" action="{{ url_for('requests.mark_completed', req_id=req.id) }}">
+              <button type="submit" class="btn btn-teal btn-sm">Mark Completed</button>
+            </form>
+          {% endif %}
+
+          {% if req.status in ('Accepted', 'Completed') and req.id not in logged_exp_ids %}
+            <button type="button" class="btn btn-outline-navy btn-navy btn-sm js-log-exp-btn"
+                    data-bs-toggle="modal" data-bs-target="#logExpenseModal"
+                    data-project-id="{{ req.project_id }}"
+                    data-request-id="{{ req.id }}"
+                    data-title="{{ req.resource_title }}"
+                    data-category="{{ req.resource_category }}"
+                    data-amount="{{ req.quoted_price }}">
+              Log to Budget
+            </button>
+          {% elif req.id in logged_exp_ids %}
+            <a href="{{ url_for('projects.budget_tracker', project_id=req.project_id) }}" class="btn btn-outline-secondary btn-sm">Logged in Budget</a>
+          {% endif %}
+
+          {% if req.status == 'Completed' and req.id not in reviewed_req_ids %}
+            <button type="button" class="btn btn-outline-warning btn-sm text-dark js-review-btn"
+                    data-bs-toggle="modal" data-bs-target="#leaveReviewModal"
+                    data-resource-id="{{ req.resource_id }}"
+                    data-request-id="{{ req.id }}"
+                    data-title="{{ req.resource_title }}">
+              Leave Review
+            </button>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="bb-card p-5 text-center">
+  <h3 class="h5 fw-bold mb-2">No Requests Found</h3>
+  <p class="text-muted mb-3">You don't have any {{ status_filter|lower if status_filter != 'All' else '' }} requests yet.</p>
+  <a href="{{ url_for('marketplace.index') }}" class="btn btn-teal">Explore Marketplace</a>
+</div>
+{% endif %}
+
+<!-- Log to Budget Modal -->
+<div class="modal fade" id="logExpenseModal" tabindex="-1">
+  <div class="modal-dialog">
+    <form class="modal-content" method="POST" id="logExpenseForm" action="">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold">Log Request Payment to Budget Tracker</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" name="request_id" id="expReqId" />
+        <input type="hidden" name="category" id="expCategory" />
+        <div class="mb-3">
+          <label class="form-label fw-medium">Expense Title</label>
+          <input type="text" name="title" id="expTitle" class="form-control" required />
+        </div>
+        <div class="row g-3 mb-3">
+          <div class="col-6">
+            <label class="form-label fw-medium">Amount ($)</label>
+            <input type="number" step="0.01" min="0.01" name="amount" id="expAmount" class="form-control" required />
+          </div>
+          <div class="col-6">
+            <label class="form-label fw-medium">Payment Date</label>
+            <input type="date" name="expense_date" class="form-control" value="{{ today_str }}" required />
+          </div>
+        </div>
+        <div class="mb-0">
+          <label class="form-label fw-medium">Notes</label>
+          <input type="text" name="notes" class="form-control" value="Booked via BuildBridge provider request" />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-teal">Record Expense</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Leave Review Modal -->
+<div class="modal fade" id="leaveReviewModal" tabindex="-1">
+  <div class="modal-dialog">
+    <form class="modal-content" method="POST" id="leaveReviewForm" action="">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold">Rate Provider</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" name="request_id" id="revReqId" />
+        <div class="fw-semibold mb-3" id="revResourceTitle"></div>
+        <div class="mb-3">
+          <label class="form-label fw-medium">Rating</label>
+          <select name="rating" class="form-select">
+            <option value="5">5 Stars – Excellent</option>
+            <option value="4">4 Stars – Very Good</option>
+            <option value="3">3 Stars – Good</option>
+            <option value="2">2 Stars – Fair</option>
+            <option value="1">1 Star – Poor</option>
+          </select>
+        </div>
+        <div class="mb-0">
+          <label class="form-label fw-medium">Review Comment</label>
+          <textarea name="comment" rows="3" class="form-control" required minlength="5" placeholder="How did this provider perform?"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-teal">Publish Review</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.querySelectorAll('.js-log-exp-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.getElementById('logExpenseForm').action = `/projects/${btn.dataset.projectId}/expenses/add`;
+      document.getElementById('expReqId').value = btn.dataset.requestId;
+      document.getElementById('expTitle').value = btn.dataset.title;
+      document.getElementById('expCategory').value = btn.dataset.category;
+      document.getElementById('expAmount').value = btn.dataset.amount;
+    });
+  });
+
+  document.querySelectorAll('.js-review-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.getElementById('leaveReviewForm').action = `/marketplace/${btn.dataset.resourceId}/review`;
+      document.getElementById('revReqId').value = btn.dataset.requestId;
+      document.getElementById('revResourceTitle').textContent = btn.dataset.title;
+    });
+  });
+</script>
+{% endblock %}

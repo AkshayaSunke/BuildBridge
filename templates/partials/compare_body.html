@@ -1,0 +1,216 @@
+<div class="{% if not current_user %}container py-4{% endif %}">
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+    <div>
+      <h2 class="h4 fw-bold mb-1">Provider Comparison</h2>
+      <p class="text-muted small mb-0">Compare up to 4 resource providers side-by-side on price, rating, location, availability, and Smart Match score.</p>
+    </div>
+    <div class="d-flex gap-2">
+      {% if resources %}
+      <form method="POST" action="{{ url_for('marketplace.clear_compare') }}">
+        <button type="submit" class="btn btn-outline-danger btn-sm">Clear All</button>
+      </form>
+      {% endif %}
+      <a href="{{ url_for('marketplace.index') }}" class="btn btn-teal btn-sm">+ Browse Marketplace</a>
+    </div>
+  </div>
+
+  <!-- Quick Add Provider Bar & Project Context -->
+  <div class="bb-card p-3 mb-4">
+    <div class="row g-3 align-items-end">
+      <div class="col-md-6">
+        <form method="POST" id="quickAddCompareForm" class="d-flex gap-2">
+          <select id="quickAddSelect" class="form-select form-select-sm">
+            <option value="">Select a provider listing to add...</option>
+            {% for opt in all_options %}
+              {% if opt.id not in compare_ids %}
+                <option value="{{ opt.id }}">[{{ opt.resource_category }}] {{ opt.title }} — {{ opt.price|currency }}</option>
+              {% endif %}
+            {% endfor %}
+          </select>
+          <button type="button" class="btn btn-navy btn-sm flex-shrink-0" id="quickAddBtn">Add to Compare</button>
+        </form>
+      </div>
+      {% if user_projects %}
+      <div class="col-md-6">
+        <form method="GET" action="{{ url_for('marketplace.compare') }}" class="d-flex align-items-center justify-content-md-end gap-2">
+          <label class="small fw-semibold text-muted mb-0">Score against Project:</label>
+          <select name="project_id" class="form-select form-select-sm" style="width:auto;" onchange="this.form.submit()">
+            <option value="">General Scoring</option>
+            {% for p in user_projects %}
+              <option value="{{ p.id }}" {% if active_project and active_project.id == p.id %}selected{% endif %}>{{ p.name }}</option>
+            {% endfor %}
+          </select>
+        </form>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if resources %}
+  <div class="bb-card overflow-hidden">
+    <div class="table-responsive">
+      <table class="table bb-table mb-0 align-middle">
+        <thead>
+          <tr>
+            <th style="width:180px;">Attribute</th>
+            {% for res in resources %}
+            <th style="min-width:220px;">
+              <div class="d-flex justify-content-between align-items-start gap-2">
+                <div>
+                  <div class="text-navy fw-bold" style="text-transform:none;font-size:0.95rem;">{{ res.title }}</div>
+                  <div class="small text-muted fw-normal" style="text-transform:none;">{{ res.provider_name }}</div>
+                </div>
+                <form method="POST" action="{{ url_for('marketplace.toggle_compare', resource_id=res.id) }}">
+                  <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-2" title="Remove">&times;</button>
+                </form>
+              </div>
+            </th>
+            {% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="fw-semibold text-muted">Category</td>
+            {% for res in resources %}
+              <td><span class="badge bg-light text-dark border">{{ res.resource_category }}</span></td>
+            {% endfor %}
+          </tr>
+          <tr>
+            <td class="fw-semibold text-muted">Price</td>
+            {% for res in resources %}
+              <td class="{% if best_price is not none and res.price == best_price %}bb-compare-winner{% endif %}">
+                <div class="h5 fw-bold text-navy mb-0">{{ res.price|currency }}</div>
+                <div class="small text-muted">{{ res.price_unit }}</div>
+                {% if best_price is not none and res.price == best_price and resources|length > 1 %}
+                  <span class="badge bg-success mt-1">Lowest Price</span>
+                {% endif %}
+              </td>
+            {% endfor %}
+          </tr>
+          <tr>
+            <td class="fw-semibold text-muted">Smart Match Score</td>
+            {% for res in resources %}
+              <td class="{% if best_score is not none and res.match_score == best_score %}bb-compare-winner{% endif %}">
+                <span class="bb-match-pill {% if res.match_score >= 75 %}bb-match-high{% elif res.match_score >= 55 %}bb-match-mid{% else %}bb-match-low{% endif %}">
+                  {{ res.match_score }}% Match
+                </span>
+                {% if best_score is not none and res.match_score == best_score and resources|length > 1 %}
+                  <div class="small text-teal fw-semibold mt-1">Best Overall Fit</div>
+                {% endif %}
+              </td>
+            {% endfor %}
+          </tr>
+          <tr>
+            <td class="fw-semibold text-muted">Customer Rating</td>
+            {% for res in resources %}
+              <td class="{% if best_rating is not none and res.rating == best_rating %}bb-compare-winner{% endif %}">
+                <span class="fw-bold text-warning">&#9733; {{ "%.1f"|format(res.rating) }}</span>
+                <span class="small text-muted">({{ res.review_count }} reviews)</span>
+              </td>
+            {% endfor %}
+          </tr>
+          <tr>
+            <td class="fw-semibold text-muted">Location</td>
+            {% for res in resources %}
+              <td><i data-lucide="map-pin" style="width:14px;height:14px;"></i> {{ res.location }}</td>
+            {% endfor %}
+          </tr>
+          <tr>
+            <td class="fw-semibold text-muted">Availability</td>
+            {% for res in resources %}
+              <td><span class="bb-status bb-status-{{ res.availability|lower }}">{{ res.availability }}</span></td>
+            {% endfor %}
+          </tr>
+          <tr>
+            <td class="fw-semibold text-muted">Contact</td>
+            {% for res in resources %}
+              <td class="small">
+                <div>{{ res.contact_email }}</div>
+                <div class="text-muted">{{ res.contact_phone }}</div>
+              </td>
+            {% endfor %}
+          </tr>
+          <tr>
+            <td class="fw-semibold text-muted">Description</td>
+            {% for res in resources %}
+              <td class="small text-muted">{{ res.description }}</td>
+            {% endfor %}
+          </tr>
+          <tr>
+            <td class="fw-semibold text-muted">Action</td>
+            {% for res in resources %}
+              <td>
+                {% if current_user and current_user['role'] != 'provider' and user_projects %}
+                  <button type="button" class="btn btn-teal btn-sm w-100"
+                          data-bs-toggle="modal" data-bs-target="#sendRequestModal"
+                          data-resource-id="{{ res.id }}"
+                          data-resource-title="{{ res.title }}"
+                          data-resource-provider="{{ res.provider_name }}"
+                          data-resource-price="{{ res.price }}">
+                    Request Quote
+                  </button>
+                {% else %}
+                  <a href="{{ url_for('marketplace.resource_detail', resource_id=res.id) }}" class="btn btn-outline-teal btn-sm w-100">View Details</a>
+                {% endif %}
+              </td>
+            {% endfor %}
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% else %}
+  <div class="bb-card p-5 text-center">
+    <div class="bb-kpi-icon bg-teal-soft mx-auto mb-3"><i data-lucide="git-compare" style="width:22px;height:22px;"></i></div>
+    <h3 class="h5 fw-bold mb-2">No Providers Selected for Comparison</h3>
+    <p class="text-muted mb-3">Use the dropdown above or click "Compare" on any card in the Resource Marketplace.</p>
+    <a href="{{ url_for('marketplace.index') }}" class="btn btn-teal">Browse Resource Marketplace</a>
+  </div>
+  {% endif %}
+</div>
+
+{% if current_user and user_projects %}
+<div class="modal fade" id="sendRequestModal" tabindex="-1">
+  <div class="modal-dialog">
+    <form class="modal-content" method="POST" action="{{ url_for('requests.create_request') }}">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold">Send Resource Request</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" name="resource_id" id="modalResourceId" />
+        <div class="p-3 rounded bg-light mb-3">
+          <div class="fw-bold text-navy" id="modalResourceTitle"></div>
+          <div class="small text-muted" id="modalResourceProvider"></div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label fw-medium">Select Project *</label>
+          <select name="project_id" class="form-select" required>
+            {% for p in user_projects %}
+              <option value="{{ p.id }}" {% if active_project and active_project.id == p.id %}selected{% endif %}>{{ p.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="row g-3 mb-3">
+          <div class="col-6">
+            <label class="form-label fw-medium">Quoted Price ($)</label>
+            <input type="number" step="0.01" min="0" name="quoted_price" id="modalQuotedPrice" class="form-control" required />
+          </div>
+          <div class="col-6">
+            <label class="form-label fw-medium">Needed By Date</label>
+            <input type="date" name="requested_date" class="form-control" />
+          </div>
+        </div>
+        <div class="mb-0">
+          <label class="form-label fw-medium">Message</label>
+          <textarea name="message" rows="3" class="form-control" placeholder="Include quantity or timing details..."></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-teal">Send Request</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}

@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Compare Providers – BuildBridge{% endblock %}
+{% block page_heading %}Compare Providers{% endblock %}
+
+{% block public_content %}
+  {% include "partials/compare_body.html" %}
+{% endblock %}
+
+{% block content %}
+  {% include "partials/compare_body.html" %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const quickAddBtn = document.getElementById('quickAddBtn');
+  const quickAddSelect = document.getElementById('quickAddSelect');
+  if (quickAddBtn && quickAddSelect) {
+    quickAddBtn.addEventListener('click', () => {
+      const id = quickAddSelect.value;
+      if (!id) return;
+      const form = document.createElement('form');
+      form.method = 'POST';
+      form.action = `/compare/toggle/${id}`;
+      document.body.appendChild(form);
+      form.submit();
+    });
+  }
+</script>
+{% endblock %}

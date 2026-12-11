@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}{{ resource.title }} – BuildBridge{% endblock %}
+{% block page_heading %}Resource Details{% endblock %}
+
+{% block public_content %}
+  {% include "partials/resource_detail_body.html" %}
+{% endblock %}
+
+{% block content %}
+  {% include "partials/resource_detail_body.html" %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    if (window.L && document.getElementById('detailMap')) {
+      const lat = {{ resource.latitude or 12.9716 }};
+      const lng = {{ resource.longitude or 77.5946 }};
+      const map = L.map('detailMap').setView([lat, lng], 12);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors'
+      }).addTo(map);
+      L.marker([lat, lng]).addTo(map)
+        .bindPopup({{ (resource.provider_name ~ " — " ~ resource.location)|tojson }})
+        .openPopup();
+    }
+  });
+</script>
+{% endblock %}

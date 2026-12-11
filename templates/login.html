@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Sign In – BuildBridge{% endblock %}
+
+{% block public_content %}
+<div class="container py-5" style="max-width: 500px;">
+  <div class="bb-card p-4 p-md-5">
+    <div class="text-center mb-4">
+      <h1 class="h3 fw-bold mb-1">Welcome Back</h1>
+      <p class="text-muted small mb-0">Sign in to manage your projects, requests, or listings.</p>
+    </div>
+
+    <form method="POST" action="{{ url_for('auth.login') }}" id="loginForm">
+      <div class="mb-3">
+        <label class="form-label fw-medium">Email Address</label>
+        <input type="email" name="email" id="loginEmail" class="form-control" required value="{{ email }}" placeholder="you@buildbridge.io" />
+      </div>
+      <div class="mb-4">
+        <label class="form-label fw-medium">Password</label>
+        <input type="password" name="password" id="loginPassword" class="form-control" required placeholder="Enter password" />
+      </div>
+      <button type="submit" class="btn btn-teal w-100 btn-lg">Sign In</button>
+    </form>
+
+    <!-- Quick Hackathon Demo Accounts -->
+    <div class="mt-4 pt-4 border-top">
+      <div class="small fw-bold text-uppercase text-muted mb-2">Instant Demo Credentials</div>
+      <div class="vstack gap-2">
+        <button type="button" class="btn btn-outline-secondary btn-sm text-start d-flex justify-content-between align-items-center js-demo-fill"
+                data-email="alex@buildbridge.io" data-pass="Demo@123">
+          <span><strong>Project Creator</strong> (alex@buildbridge.io)</span>
+          <span class="badge bg-teal-soft">Fill</span>
+        </button>
+        <button type="button" class="btn btn-outline-secondary btn-sm text-start d-flex justify-content-between align-items-center js-demo-fill"
+                data-email="ceramics.pro@buildbridge.io" data-pass="Provider@123">
+          <span><strong>Provider</strong> (ceramics.pro@buildbridge.io)</span>
+          <span class="badge bg-teal-soft">Fill</span>
+        </button>
+        <button type="button" class="btn btn-outline-secondary btn-sm text-start d-flex justify-content-between align-items-center js-demo-fill"
+                data-email="admin@buildbridge.io" data-pass="Admin@123">
+          <span><strong>Admin</strong> (admin@buildbridge.io)</span>
+          <span class="badge bg-teal-soft">Fill</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="text-center mt-4 small text-muted">
+      New to BuildBridge? <a href="{{ url_for('auth.register') }}" class="text-teal fw-semibold">Create an account</a>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.querySelectorAll('.js-demo-fill').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.getElementById('loginEmail').value = btn.dataset.email;
+      document.getElementById('loginPassword').value = btn.dataset.pass;
+    });
+  });
+</script>
+{% endblock %}

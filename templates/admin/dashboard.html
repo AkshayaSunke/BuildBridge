@@ -1,0 +1,248 @@
+{% extends "dashboard_base.html" %}
+{% block title %}Admin Dashboard — BuildBridge{% endblock %}
+{% block page_title %}Admin Console{% endblock %}
+{% block page_subtitle %}<small class="text-muted">Role-protected governance for users, providers, listings, projects, and requests</small>{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-xl-2">
+    <div class="bb-stat-card">
+      <div class="small text-muted">Project Owners</div>
+      <div class="h4 fw-bold mb-0" style="color: var(--bb-navy);">{{ stats.total_users }}</div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-2">
+    <div class="bb-stat-card">
+      <div class="small text-muted">Providers</div>
+      <div class="h4 fw-bold mb-0" style="color: var(--bb-navy);">{{ stats.total_providers }}</div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-2">
+    <div class="bb-stat-card">
+      <div class="small text-muted">Active Listings</div>
+      <div class="h4 fw-bold mb-0" style="color: var(--bb-navy);">{{ stats.active_resources }} / {{ stats.total_resources }}</div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-2">
+    <div class="bb-stat-card">
+      <div class="small text-muted">Projects</div>
+      <div class="h4 fw-bold mb-0" style="color: var(--bb-navy);">{{ stats.total_projects }}</div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-2">
+    <div class="bb-stat-card">
+      <div class="small text-muted">Requests</div>
+      <div class="h4 fw-bold mb-0" style="color: var(--bb-navy);">{{ stats.total_requests }}</div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-2">
+    <div class="bb-stat-card">
+      <div class="small text-muted">Committed GMV</div>
+      <div class="h4 fw-bold mb-0 text-success">{{ stats.total_gmv | currency }}</div>
+    </div>
+  </div>
+</div>
+
+<!-- Navigation Tabs -->
+<div class="d-flex flex-wrap gap-2 mb-4">
+  {% for t_key, t_label in [('overview', 'Overview & Analytics'), ('users', 'Users & Providers'), ('resources', 'Resource Listings'), ('projects', 'Projects'), ('requests', 'Monitor Requests')] %}
+    <a href="{{ url_for('admin.dashboard', tab=t_key) }}" class="btn btn-sm {% if tab == t_key %}btn-bb-primary{% else %}btn-bb-outline{% endif %}">
+      {{ t_label }}
+    </a>
+  {% endfor %}
+</div>
+
+{% if tab == 'overview' %}
+  <div class="row g-4">
+    <div class="col-lg-6">
+      <div class="bb-card p-4 h-100">
+        <h2 class="h6 fw-bold mb-3" style="color: var(--bb-navy);">Request Status Distribution</h2>
+        <div style="height: 280px;"><canvas id="adminRequestChart"></canvas></div>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="bb-card p-4 h-100">
+        <h2 class="h6 fw-bold mb-3" style="color: var(--bb-navy);">Marketplace Listings by Category</h2>
+        <div style="height: 280px;"><canvas id="adminCatChart"></canvas></div>
+      </div>
+    </div>
+  </div>
+{% endif %}
+
+{% if tab == 'users' %}
+  <div class="bb-card p-4">
+    <h2 class="h6 fw-bold mb-3" style="color: var(--bb-navy);">All Registered Users &amp; Providers</h2>
+    <div class="table-responsive">
+      <table class="table bb-table mb-0">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Email</th>
+            <th>Role</th>
+            <th>Location / Company</th>
+            <th>Status</th>
+            <th class="text-end">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for u in users %}
+            <tr>
+              <td class="fw-semibold">{{ u.name }}</td>
+              <td class="small">{{ u.email }}</td>
+              <td><span class="bb-badge bb-badge-neutral text-uppercase">{{ u.role }}</span></td>
+              <td class="small text-muted">{{ u.location or '-' }} {% if u.company_name %}&middot; {{ u.company_name }}{% endif %}</td>
+              <td>
+                <span class="bb-badge {% if u.is_active %}bb-badge-accepted{% else %}bb-badge-rejected{% endif %}">
+                  {{ 'Active' if u.is_active else 'Suspended' }}
+                </span>
+              </td>
+              <td class="text-end">
+                {% if u.id != current_user.id %}
+                  <form method="POST" action="{{ url_for('admin.toggle_user', user_id=u.id) }}">
+                    <input type="hidden" name="tab" value="users">
+                    <button type="submit" class="btn btn-sm {% if u.is_active %}btn-outline-danger{% else %}btn-bb-teal{% endif %} py-0 px-2" style="font-size: 0.76rem;">
+                      {{ 'Suspend' if u.is_active else 'Activate' }}
+                    </button>
+                  </form>
+                {% else %}
+                  <span class="small text-muted">Current Admin</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endif %}
+
+{% if tab == 'resources' %}
+  <div class="bb-card p-4">
+    <h2 class="h6 fw-bold mb-3" style="color: var(--bb-navy);">Marketplace Resource Moderation</h2>
+    <div class="table-responsive">
+      <table class="table bb-table mb-0">
+        <thead>
+          <tr>
+            <th>Title</th>
+            <th>Provider</th>
+            <th>Category</th>
+            <th>Price</th>
+            <th>Status</th>
+            <th class="text-end">Moderation</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in resources %}
+            <tr>
+              <td class="fw-semibold">{{ r.title }}</td>
+              <td class="small text-muted">{{ r.provider_name }} ({{ r.owner_email }})</td>
+              <td class="small">{{ r.resource_category }}</td>
+              <td class="fw-semibold">{{ r.price | currency }}</td>
+              <td>
+                <span class="bb-badge {% if r.is_active %}bb-badge-accepted{% else %}bb-badge-rejected{% endif %}">
+                  {{ 'Visible' if r.is_active else 'Hidden' }}
+                </span>
+              </td>
+              <td class="text-end">
+                <div class="d-inline-flex gap-1">
+                  <form method="POST" action="{{ url_for('admin.toggle_resource', resource_id=r.id) }}">
+                    <button type="submit" class="btn btn-bb-outline btn-sm py-0 px-2" style="font-size: 0.76rem;">
+                      {{ 'Hide' if r.is_active else 'Restore' }}
+                    </button>
+                  </form>
+                  <form method="POST" action="{{ url_for('admin.delete_resource', resource_id=r.id) }}" onsubmit="return confirm('Permanently remove this listing?');">
+                    <button type="submit" class="btn btn-outline-danger btn-sm py-0 px-2" style="font-size: 0.76rem;">Remove</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endif %}
+
+{% if tab == 'projects' %}
+  <div class="bb-card p-4">
+    <h2 class="h6 fw-bold mb-3" style="color: var(--bb-navy);">All Platform Projects</h2>
+    <div class="table-responsive">
+      <table class="table bb-table mb-0">
+        <thead>
+          <tr>
+            <th>Project Name</th>
+            <th>Owner</th>
+            <th>Category</th>
+            <th>Location</th>
+            <th>Budget</th>
+            <th>Status</th>
+            <th class="text-end">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in projects %}
+            <tr>
+              <td class="fw-semibold">{{ p.name }}</td>
+              <td class="small text-muted">{{ p.owner_name }} ({{ p.owner_email }})</td>
+              <td class="small">{{ p.category }}</td>
+              <td class="small">{{ p.location }}</td>
+              <td class="fw-semibold">{{ p.estimated_budget | currency }}</td>
+              <td><span class="bb-badge bb-badge-neutral">{{ p.status }}</span></td>
+              <td class="text-end">
+                <form method="POST" action="{{ url_for('admin.delete_project', project_id=p.id) }}" onsubmit="return confirm('Delete project?');">
+                  <button type="submit" class="btn btn-outline-danger btn-sm py-0 px-2" style="font-size: 0.76rem;">Delete</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endif %}
+
+{% if tab == 'requests' %}
+  <div class="bb-card p-4">
+    <h2 class="h6 fw-bold mb-3" style="color: var(--bb-navy);">Platform Request Monitor</h2>
+    <div class="table-responsive">
+      <table class="table bb-table mb-0">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Client</th>
+            <th>Project</th>
+            <th>Resource</th>
+            <th>Provider</th>
+            <th>Quote</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for rq in all_requests %}
+            <tr>
+              <td class="small text-muted">#{{ rq.id }}</td>
+              <td class="small fw-medium">{{ rq.client_name }}</td>
+              <td class="small">{{ rq.project_name }}</td>
+              <td class="small">{{ rq.resource_title }}</td>
+              <td class="small text-muted">{{ rq.provider_name }}</td>
+              <td class="fw-semibold">{{ rq.quoted_price | currency }}</td>
+              <td><span class="bb-badge bb-badge-{{ rq.status|lower }}">{{ rq.status }}</span></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if tab == 'overview' %}
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    renderCategoryDonutChart("adminRequestChart", {{ req_status_counts | tojson }});
+    renderCategoryDonutChart("adminCatChart", {{ cat_counts | tojson }});
+  });
+</script>
+{% endif %}
+{% endblock %}

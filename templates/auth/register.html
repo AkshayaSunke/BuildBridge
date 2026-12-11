@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Create Account — BuildBridge{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+  <div class="row justify-content-center">
+    <div class="col-md-8 col-lg-6">
+      <div class="bb-card p-4 p-md-5">
+        <div class="text-center mb-4">
+          <h1 class="h4 fw-bold mb-1" style="color: var(--bb-navy);">Create Your BuildBridge Account</h1>
+          <p class="small text-muted mb-0">Start planning your project or list your services as a provider.</p>
+        </div>
+
+        <form method="POST" action="{{ url_for('auth.register') }}">
+          <div class="mb-3">
+            <label class="form-label fw-medium small">Account Type</label>
+            <div class="row g-2">
+              <div class="col-6">
+                <input type="radio" class="btn-check" name="role" id="roleUser" value="user" {% if (form.role or 'user') == 'user' %}checked{% endif %}>
+                <label class="btn btn-outline-secondary w-100 py-2 text-start" for="roleUser">
+                  <div class="fw-semibold small">Project Owner</div>
+                  <div style="font-size: 0.72rem;">Plan projects &amp; hire resources</div>
+                </label>
+              </div>
+              <div class="col-6">
+                <input type="radio" class="btn-check" name="role" id="roleProvider" value="provider" {% if form.role == 'provider' %}checked{% endif %}>
+                <label class="btn btn-outline-secondary w-100 py-2 text-start" for="roleProvider">
+                  <div class="fw-semibold small">Resource Provider</div>
+                  <div style="font-size: 0.72rem;">List equipment, venues &amp; talent</div>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label for="name" class="form-label fw-medium small">Full Name *</label>
+              <input type="text" class="form-control" id="name" name="name" value="{{ form.name or '' }}" required minlength="2">
+            </div>
+            <div class="col-md-6">
+              <label for="email" class="form-label fw-medium small">Email Address *</label>
+              <input type="email" class="form-control" id="email" name="email" value="{{ form.email or '' }}" required>
+            </div>
+            <div class="col-md-6">
+              <label for="location" class="form-label fw-medium small">City / Location</label>
+              <input type="text" class="form-control" id="location" name="location" value="{{ form.location or '' }}" placeholder="e.g., Bengaluru">
+            </div>
+            <div class="col-md-6">
+              <label for="phone" class="form-label fw-medium small">Phone Number</label>
+              <input type="text" class="form-control" id="phone" name="phone" value="{{ form.phone or '' }}" placeholder="+91 98000 00000">
+            </div>
+            <div class="col-12" id="companyFieldWrap">
+              <label for="company_name" class="form-label fw-medium small">Business / Studio Name</label>
+              <input type="text" class="form-control" id="company_name" name="company_name" value="{{ form.company_name or '' }}" placeholder="Optional for project owners; recommended for providers">
+            </div>
+            <div class="col-md-6">
+              <label for="password" class="form-label fw-medium small">Password * (min 6 chars)</label>
+              <input type="password" class="form-control" id="password" name="password" required minlength="6">
+            </div>
+            <div class="col-md-6">
+              <label for="confirm_password" class="form-label fw-medium small">Confirm Password *</label>
+              <input type="password" class="form-control" id="confirm_password" name="confirm_password" required minlength="6">
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn-bb-teal w-100 py-2 mt-4">Create Account</button>
+        </form>
+
+        <div class="text-center mt-4 small text-muted">
+          Already registered? <a href="{{ url_for('auth.login') }}" class="fw-semibold">Sign in</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

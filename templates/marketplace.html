@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}Resource Marketplace – BuildBridge{% endblock %}
+{% block page_heading %}Resource Marketplace{% endblock %}
+
+{% block public_content %}
+  {% include "partials/marketplace_body.html" %}
+{% endblock %}
+
+{% block content %}
+  {% include "partials/marketplace_body.html" %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // Dynamic Project -> Requirement dropdown sync in Request Modal
+  const projectReqsMap = {{ project_reqs_map|tojson }};
+  const modalProjSelect = document.getElementById('modalProjectSelect');
+  const modalReqSelect = document.getElementById('modalRequirementSelect');
+  const initialReqId = "{{ filters.req_id or '' }}";
+
+  function populateModalRequirements(projId, preselectId) {
+    if (!modalReqSelect) return;
+    const reqs = projectReqsMap[projId] || [];
+    modalReqSelect.innerHTML = '<option value="">-- General Project Resource --</option>';
+    reqs.forEach((r) => {
+      const opt = document.createElement('option');
+      opt.value = r.id;
+      opt.textContent = `${r.item_name} (${r.resource_category})`;
+      if (String(r.id) === String(preselectId)) opt.selected = true;
+      modalReqSelect.appendChild(opt);
+    });
+  }
+
+  if (modalProjSelect) {
+    populateModalRequirements(modalProjSelect.value, initialReqId);
+    modalProjSelect.addEventListener('change', () => {
+      populateModalRequirements(modalProjSelect.value, '');
+    });
+  }
+
+  // OpenStreetMap Leaflet Map Toggle
+  const toggleMapBtn = document.getElementById('toggleMapBtn');
+  const mapWrapper = document.getElementById('mapWrapper');
+  let mapInstance = null;
+
+  const mapResources = [
+    {% for r in resources %}
+    {
+      id: {{ r.id }},
+      title: {{ r.title|tojson }},
+      provider: {{ r.provider_name|tojson }},
+      price: {{ r.price|currency|tojson }},
+      location: {{ r.location|tojson }},
+      lat: {{ r.latitude or 12.9716 }},
+      lng: {{ r.longitude or 77.5946 }}
+    }{% if not loop.last %},{% endif %}
+    {% endfor %}
+  ];
+
+  if (toggleMapBtn && mapWrapper) {
+    toggleMapBtn.addEventListener('click', () => {
+      const isHidden = mapWrapper.classList.toggle('d-none');
+      toggleMapBtn.textContent = isHidden ? 'Show Map View' : 'Hide Map View';
+      if (!isHidden && !mapInstance && window.L) {
+        mapInstance = L.map('marketplaceMap').setView([16.5, 77.5], 5);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(mapInstance);
+
+        const markers = [];
+        mapResources.forEach((item) => {
+          const jitterLat = item.lat + (Math.random() - 0.5) * 0.02;
+          const jitterLng = item.lng + (Math.random() - 0.5) * 0.02;
+          const m = L.marker([jitterLat, jitterLng]).addTo(mapInstance);
+          m.bindPopup(`<strong>${item.title}</strong><br>${item.provider} &bull; ${item.location}<br><b>${item.price}</b> &bull; <a href="/marketplace/${item.id}">View</a>`);
+          markers.push(m);
+        });
+        if (markers.length > 0) {
+          const group = L.featureGroup(markers);
+          mapInstance.fitBounds(group.getBounds().pad(0.25));
+        }
+      } else if (!isHidden && mapInstance) {
+        setTimeout(() => mapInstance.invalidateSize(), 150);
+      }
+    });
+  }
+</script>
+{% endblock %}

@@ -1,0 +1,139 @@
+{% extends "dashboard_base.html" %}
+{% block title %}User Dashboard — BuildBridge{% endblock %}
+{% block page_title %}User Dashboard{% endblock %}
+{% block page_subtitle %}<small class="text-muted">Overview of your active projects, Smart Kits, and provider requests</small>{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-xl-3">
+    <div class="bb-stat-card d-flex align-items-center justify-content-between">
+      <div>
+        <div class="small text-muted fw-medium">Total Projects</div>
+        <div class="h3 fw-bold mb-0" style="color: var(--bb-navy);">{{ stats.projects_count }}</div>
+      </div>
+      <div class="bb-stat-icon"><i data-lucide="folder-kanban" width="20"></i></div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="bb-stat-card d-flex align-items-center justify-content-between">
+      <div>
+        <div class="small text-muted fw-medium">Pending Requests</div>
+        <div class="h3 fw-bold mb-0" style="color: var(--bb-navy);">{{ stats.pending_requests }}</div>
+      </div>
+      <div class="bb-stat-icon amber"><i data-lucide="clock" width="20"></i></div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="bb-stat-card d-flex align-items-center justify-content-between">
+      <div>
+        <div class="small text-muted fw-medium">Total Est. Budget</div>
+        <div class="h3 fw-bold mb-0" style="color: var(--bb-navy);">{{ stats.total_estimated | currency }}</div>
+      </div>
+      <div class="bb-stat-icon teal"><i data-lucide="wallet" width="20"></i></div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="bb-stat-card d-flex align-items-center justify-content-between">
+      <div>
+        <div class="small text-muted fw-medium">Actual Spend</div>
+        <div class="h3 fw-bold mb-0" style="color: var(--bb-navy);">{{ stats.total_spent | currency }}</div>
+      </div>
+      <div class="bb-stat-icon"><i data-lucide="receipt" width="20"></i></div>
+    </div>
+  </div>
+</div>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h2 class="h5 fw-bold mb-0" style="color: var(--bb-navy);">Your Projects</h2>
+  <a href="{{ url_for('projects.create_project') }}" class="btn btn-bb-teal btn-sm d-inline-flex align-items-center gap-1">
+    <i data-lucide="plus" width="15"></i> Create Project
+  </a>
+</div>
+
+{% if project_cards %}
+  <div class="row g-4 mb-4">
+    {% for card in project_cards %}
+      {% set p = card.project %}
+      {% set b = card.budget %}
+      <div class="col-md-6 col-xl-4">
+        <div class="bb-card bb-card-hover p-4 h-100 d-flex flex-column">
+          <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+            <span class="bb-badge bb-badge-neutral">{{ p.category }}</span>
+            <span class="bb-badge {% if p.status == 'Completed' %}bb-badge-completed{% elif p.status == 'In Progress' %}bb-badge-accepted{% else %}bb-badge-pending{% endif %}">
+              {{ p.status }}
+            </span>
+          </div>
+          <h3 class="h5 fw-bold mb-1" style="color: var(--bb-navy);">{{ p.name }}</h3>
+          <div class="small text-muted mb-2">
+            <i data-lucide="map-pin" width="13"></i> {{ p.location }}
+          </div>
+          <p class="small text-muted flex-grow-1">{{ p.description[:105] }}{% if p.description|length > 105 %}...{% endif %}</p>
+
+          <div class="p-3 rounded-3 mb-3" style="background: #F8FAFC; border: 1px solid var(--bb-border);">
+            <div class="d-flex justify-content-between small mb-1">
+              <span class="text-muted">Budget Used</span>
+              <span class="fw-semibold {% if b.is_over_budget %}text-danger{% endif %}">
+                {{ b.actual_expenses | currency }} / {{ b.estimated_budget | currency }} ({{ b.utilization_pct }}%)
+              </span>
+            </div>
+            <div class="progress mb-2" style="height: 6px;">
+              <div class="progress-bar {% if b.is_over_budget %}bg-danger{% else %}{% endif %}" style="width: {{ [b.utilization_pct, 100] | min }}%; {% if not b.is_over_budget %}background-color: var(--bb-teal);{% endif %}"></div>
+            </div>
+            <div class="d-flex justify-content-between small text-muted">
+              <span>Kit: <strong>{{ card.kit_done }}/{{ card.kit_total }}</strong></span>
+              <span>Requests: <strong>{{ card.requests_count }}</strong></span>
+            </div>
+          </div>
+
+          <div class="d-flex gap-2">
+            <a href="{{ url_for('projects.project_details', project_id=p.id) }}" class="btn btn-bb-primary btn-sm flex-grow-1">Open Project</a>
+            <a href="{{ url_for('projects.smart_kit', project_id=p.id) }}" class="btn btn-bb-outline btn-sm" title="Smart Kit">Kit</a>
+            <a href="{{ url_for('projects.budget_tracker', project_id=p.id) }}" class="btn btn-bb-outline btn-sm" title="Budget">Budget</a>
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="bb-card p-5 text-center mb-4">
+    <h3 class="h5 fw-bold mb-2">No projects yet</h3>
+    <p class="text-muted mb-3">Launch your first business or event project using our Smart Project Kit templates.</p>
+    <a href="{{ url_for('projects.create_project') }}" class="btn btn-bb-teal">Create Your First Project</a>
+  </div>
+{% endif %}
+
+<div class="bb-card p-4">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="h6 fw-bold mb-0" style="color: var(--bb-navy);">Recent Provider Requests</h2>
+    <a href="{{ url_for('requests_bp.list_requests') }}" class="small fw-semibold">View All Requests</a>
+  </div>
+  {% if recent_requests %}
+    <div class="table-responsive">
+      <table class="table bb-table mb-0">
+        <thead>
+          <tr>
+            <th>Resource</th>
+            <th>Provider</th>
+            <th>Project</th>
+            <th>Quoted Price</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for req in recent_requests %}
+            <tr>
+              <td class="fw-medium">{{ req.resource_title }}</td>
+              <td class="small text-muted">{{ req.provider_name }}</td>
+              <td class="small">{{ req.project_name }}</td>
+              <td class="fw-semibold">{{ req.quoted_price | currency }}</td>
+              <td><span class="bb-badge bb-badge-{{ req.status|lower }}">{{ req.status }}</span></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="small text-muted mb-0">No provider requests sent yet. Browse the <a href="{{ url_for('marketplace.marketplace') }}">Resource Marketplace</a> to get started.</p>
+  {% endif %}
+</div>
+{% endblock %}

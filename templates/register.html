@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Create Account – BuildBridge{% endblock %}
+
+{% block public_content %}
+<div class="container py-5" style="max-width: 620px;">
+  <div class="bb-card p-4 p-md-5">
+    <div class="text-center mb-4">
+      <h1 class="h3 fw-bold mb-1">Create Your BuildBridge Account</h1>
+      <p class="text-muted small mb-0">Start planning a project or list your resources as a verified provider.</p>
+    </div>
+
+    <form method="POST" action="{{ url_for('auth.register') }}">
+      <div class="mb-4">
+        <label class="form-label fw-semibold small text-uppercase text-muted">Account Type</label>
+        <div class="row g-3">
+          <div class="col-6">
+            <label class="bb-template-card d-block {% if form_data.get('role', 'user') == 'user' %}selected{% endif %}" id="roleCardUser">
+              <input type="radio" name="role" value="user" class="d-none" {% if form_data.get('role', 'user') == 'user' %}checked{% endif %} />
+              <div class="fw-bold text-navy mb-1">Project Creator</div>
+              <div class="small text-muted">Launch businesses, events &amp; track budgets</div>
+            </label>
+          </div>
+          <div class="col-6">
+            <label class="bb-template-card d-block {% if form_data.get('role') == 'provider' %}selected{% endif %}" id="roleCardProvider">
+              <input type="radio" name="role" value="provider" class="d-none" {% if form_data.get('role') == 'provider' %}checked{% endif %} />
+              <div class="fw-bold text-navy mb-1">Resource Provider</div>
+              <div class="small text-muted">List equipment, venues, supplies &amp; services</div>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="row g-3">
+        <div class="col-md-6">
+          <label class="form-label fw-medium">Full Name *</label>
+          <input type="text" name="name" class="form-control" required value="{{ form_data.get('name', '') }}" placeholder="Alex Rivera" />
+        </div>
+        <div class="col-md-6">
+          <label class="form-label fw-medium">Company / Brand Name</label>
+          <input type="text" name="company_name" class="form-control" value="{{ form_data.get('company_name', '') }}" placeholder="Optional for creators" />
+        </div>
+        <div class="col-md-6">
+          <label class="form-label fw-medium">Email Address *</label>
+          <input type="email" name="email" class="form-control" required value="{{ form_data.get('email', '') }}" placeholder="you@company.com" />
+        </div>
+        <div class="col-md-6">
+          <label class="form-label fw-medium">City / Location *</label>
+          <input type="text" name="location" class="form-control" required value="{{ form_data.get('location', '') }}" placeholder="e.g. Bengaluru, Mumbai" />
+        </div>
+        <div class="col-12">
+          <label class="form-label fw-medium">Phone Number</label>
+          <input type="text" name="phone" class="form-control" value="{{ form_data.get('phone', '') }}" placeholder="+91 98450 00000" />
+        </div>
+        <div class="col-md-6">
+          <label class="form-label fw-medium">Password *</label>
+          <input type="password" name="password" class="form-control" required minlength="6" placeholder="Min. 6 characters" />
+        </div>
+        <div class="col-md-6">
+          <label class="form-label fw-medium">Confirm Password *</label>
+          <input type="password" name="confirm_password" class="form-control" required minlength="6" placeholder="Repeat password" />
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-teal w-100 btn-lg mt-4">Create Account</button>
+    </form>
+
+    <div class="text-center mt-4 small text-muted">
+      Already have an account? <a href="{{ url_for('auth.login') }}" class="text-teal fw-semibold">Sign In</a>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.querySelectorAll('input[name="role"]').forEach((radio) => {
+    radio.addEventListener('change', () => {
+      document.getElementById('roleCardUser').classList.toggle('selected', radio.value === 'user' && radio.checked);
+      document.getElementById('roleCardProvider').classList.toggle('selected', radio.value === 'provider' && radio.checked);
+    });
+  });
+</script>
+{% endblock %}

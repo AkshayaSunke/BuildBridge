@@ -1,0 +1,134 @@
+<div class="{% if not current_user %}container py-4{% endif %}">
+  <div class="mb-3">
+    <a href="{{ url_for('marketplace.index') }}" class="text-decoration-none small text-muted">&larr; Back to Resource Marketplace</a>
+  </div>
+
+  <div class="row g-4">
+    <div class="col-lg-8">
+      <div class="bb-card p-4 mb-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+          <div>
+            <span class="badge bg-teal-soft mb-2">{{ resource.resource_category }}</span>
+            <h2 class="h3 fw-bold mb-1">{{ resource.title }}</h2>
+            <div class="text-muted small">
+              Provided by <strong class="text-navy">{{ resource.provider_name }}</strong> &bull;
+              <i data-lucide="map-pin" style="width:14px;height:14px;"></i> {{ resource.location }}
+            </div>
+          </div>
+          <span class="bb-status bb-status-{{ resource.availability|lower }} fs-6">{{ resource.availability }}</span>
+        </div>
+
+        <p class="text-secondary mb-4">{{ resource.description }}</p>
+
+        <div class="row g-3 p-3 rounded bg-light border mb-4">
+          <div class="col-sm-4">
+            <div class="small text-muted">Pricing</div>
+            <div class="h5 fw-bold text-navy mb-0">{{ resource.price|currency }} <span class="small fw-normal text-muted">{{ resource.price_unit }}</span></div>
+          </div>
+          <div class="col-sm-4">
+            <div class="small text-muted">Rating</div>
+            <div class="h5 fw-bold text-warning mb-0">&#9733; {{ "%.1f"|format(resource.rating) }} <span class="small text-muted fw-normal">({{ resource.review_count }} reviews)</span></div>
+          </div>
+          <div class="col-sm-4">
+            <div class="small text-muted">Direct Contact</div>
+            <div class="small fw-semibold text-navy">{{ resource.contact_email }}</div>
+            {% if resource.contact_phone %}
+              <div class="small text-muted">{{ resource.contact_phone }}</div>
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- OpenStreetMap Pin -->
+        <h3 class="h6 fw-bold mb-2">Provider Service Location</h3>
+        <div id="detailMap" class="bb-map" style="height:240px;"></div>
+      </div>
+
+      <!-- Reviews Section -->
+      <div class="bb-card p-4">
+        <h3 class="h5 fw-bold mb-3">Verified Reviews ({{ reviews|length }})</h3>
+        {% if reviews %}
+        <div class="vstack gap-3 mb-4">
+          {% for rev in reviews %}
+          <div class="p-3 rounded border bg-light bg-opacity-50">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <strong class="small text-navy">{{ rev.reviewer_name }}</strong>
+              <span class="small text-warning fw-semibold">{% for _ in range(rev.rating) %}&#9733;{% endfor %} ({{ rev.rating }}/5)</span>
+            </div>
+            <p class="small text-muted mb-0">{{ rev.comment }}</p>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="text-muted small mb-4">No reviews yet. Be the first to review this provider!</p>
+        {% endif %}
+
+        {% if current_user and current_user['id'] != resource.provider_id %}
+        <form method="POST" action="{{ url_for('marketplace.add_review', resource_id=resource.id) }}" class="border-top pt-3">
+          <h4 class="h6 fw-bold mb-2">Write a Review</h4>
+          <div class="row g-2 mb-2">
+            <div class="col-sm-4">
+              <select name="rating" class="form-select form-select-sm">
+                <option value="5">5 Stars – Excellent</option>
+                <option value="4">4 Stars – Very Good</option>
+                <option value="3">3 Stars – Good</option>
+                <option value="2">2 Stars – Fair</option>
+                <option value="1">1 Star – Poor</option>
+              </select>
+            </div>
+            <div class="col-sm-8">
+              <input type="text" name="comment" class="form-control form-control-sm" required minlength="5" placeholder="Share your experience with this provider..." />
+            </div>
+          </div>
+          <button type="submit" class="btn btn-outline-teal btn-sm">Submit Review</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Right Action Sidebar -->
+    <div class="col-lg-4">
+      <div class="bb-card p-4 sticky-top" style="top:84px;">
+        <div class="h4 fw-bold text-navy mb-1">{{ resource.price|currency }} <span class="small fw-normal text-muted">{{ resource.price_unit }}</span></div>
+        <div class="small text-muted mb-3">Status: <strong>{{ resource.availability }}</strong></div>
+
+        {% if current_user and current_user['role'] != 'provider' and user_projects %}
+          <form method="POST" action="{{ url_for('requests.create_request') }}">
+            <input type="hidden" name="resource_id" value="{{ resource.id }}" />
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">Select Project *</label>
+              <select name="project_id" class="form-select form-select-sm" required>
+                {% for p in user_projects %}
+                  <option value="{{ p.id }}">{{ p.name }} ({{ p.location }})</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">Quoted / Offer Price ($)</label>
+              <input type="number" step="0.01" min="0" name="quoted_price" class="form-control form-control-sm" value="{{ resource.price }}" required />
+            </div>
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">Needed By Date</label>
+              <input type="date" name="requested_date" class="form-control form-control-sm" />
+            </div>
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">Message</label>
+              <textarea name="message" rows="3" class="form-control form-control-sm" placeholder="Describe your project timeline & requirements..."></textarea>
+            </div>
+            <button type="submit" class="btn btn-teal w-100 mb-2">Send Request to Provider</button>
+          </form>
+        {% elif current_user and current_user['role'] == 'user' %}
+          <a href="{{ url_for('projects.create_project') }}" class="btn btn-teal w-100 mb-2">Create a Project to Request</a>
+        {% elif not current_user %}
+          <a href="{{ url_for('auth.login', next=request.path) }}" class="btn btn-teal w-100 mb-2">Sign In to Request Quote</a>
+        {% endif %}
+
+        {% set in_compare = resource.id in compare_ids %}
+        <button type="button"
+                class="btn w-100 js-compare-toggle {% if in_compare %}btn-navy{% else %}btn-outline-secondary{% endif %}"
+                data-url="{{ url_for('marketplace.toggle_compare', resource_id=resource.id) }}">
+          <span class="js-compare-label">{% if in_compare %}In Compare{% else %}Add to Compare{% endif %}</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

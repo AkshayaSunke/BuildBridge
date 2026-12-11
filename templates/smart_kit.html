@@ -1,0 +1,263 @@
+{% extends "base.html" %}
+{% block title %}Smart Project Kit – {{ project.name }} | BuildBridge{% endblock %}
+{% block page_heading %}Smart Project Kit{% endblock %}
+
+{% block topbar_actions %}
+<a href="{{ url_for('projects.project_detail', project_id=project.id) }}" class="btn btn-outline-secondary btn-sm">&larr; Back to Project</a>
+<a href="{{ url_for('projects.budget_tracker', project_id=project.id) }}" class="btn btn-teal btn-sm">Budget Tracker</a>
+{% endblock %}
+
+{% block content %}
+<!-- Header & Progress -->
+<div class="bb-card p-4 mb-4">
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-3">
+    <div>
+      <span class="badge bg-teal-soft mb-1">{{ template_meta.name }} Blueprint</span>
+      <h2 class="h4 fw-bold mb-0">{{ project.name }} – Resource Checklist</h2>
+      <div class="small text-muted">Auto-generated requirements tailored for {{ project.category }}. Add, edit, or match any item directly.</div>
+    </div>
+    <div class="d-flex gap-2">
+      <form method="POST" action="{{ url_for('projects.regenerate_kit_defaults', project_id=project.id) }}">
+        <button type="submit" class="btn btn-outline-secondary btn-sm">Restore Missing Defaults</button>
+      </form>
+      <button type="button" class="btn btn-teal btn-sm" data-bs-toggle="modal" data-bs-target="#addKitItemModal">
+        + Add Kit Item
+      </button>
+    </div>
+  </div>
+
+  <div class="row g-3 align-items-center">
+    <div class="col-md-8">
+      <div class="d-flex justify-content-between small mb-1">
+        <span class="fw-semibold">Sourcing Completion</span>
+        <span>{{ kit_stats.sourced }} of {{ kit_stats.total }} items sourced/completed ({{ kit_stats.progress_pct }}%)</span>
+      </div>
+      <div class="progress" style="height:10px;">
+        <div class="progress-bar bg-success" style="width:{{ kit_stats.progress_pct }}%;"></div>
+      </div>
+    </div>
+    <div class="col-md-4 text-md-end">
+      <div class="small text-muted">Estimated Kit Total</div>
+      <div class="h5 fw-bold text-navy mb-0">{{ kit_stats.estimated_total|currency }} <span class="small fw-normal text-muted">/ {{ project.estimated_budget|currency }}</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- Checklist Table -->
+<div class="bb-card overflow-hidden">
+  {% if requirements %}
+  <div class="table-responsive">
+    <table class="table bb-table mb-0">
+      <thead>
+        <tr>
+          <th>Requirement Item</th>
+          <th>Resource Category</th>
+          <th>Qty &times; Est. Cost</th>
+          <th>Priority</th>
+          <th>Status</th>
+          <th>Top Smart Match</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for req in requirements %}
+        {% set best = top_match_by_req.get(req.id) %}
+        <tr>
+          <td>
+            <div class="fw-bold text-navy">{{ req.item_name }}</div>
+            {% if req.notes %}
+              <div class="small text-muted">{{ req.notes }}</div>
+            {% endif %}
+          </td>
+          <td><span class="badge bg-light text-dark border">{{ req.resource_category }}</span></td>
+          <td>
+            <div class="fw-semibold">{{ (req.estimated_cost * req.quantity)|currency }}</div>
+            <div class="small text-muted">{{ req.quantity }} &times; {{ req.estimated_cost|currency }}</div>
+          </td>
+          <td>
+            <span class="badge {% if req.priority == 'High' %}bg-danger bg-opacity-10 text-danger{% elif req.priority == 'Medium' %}bg-warning bg-opacity-10 text-warning{% else %}bg-secondary bg-opacity-10 text-secondary{% endif %}">
+              {{ req.priority }}
+            </span>
+          </td>
+          <td>
+            <form method="POST" action="{{ url_for('projects.toggle_kit_item_status', project_id=project.id, item_id=req.id) }}">
+              <select name="status" class="form-select form-select-sm" style="width:120px;" onchange="this.form.submit()">
+                {% for st in ['Pending', 'Sourced', 'Completed'] %}
+                  <option value="{{ st }}" {% if req.status == st %}selected{% endif %}>{{ st }}</option>
+                {% endfor %}
+              </select>
+            </form>
+          </td>
+          <td>
+            {% if best %}
+              <div class="small fw-semibold text-navy">{{ best.provider_name }}</div>
+              <div class="small text-teal">{{ best.price|currency }} &bull; {{ best.match_score }}% match</div>
+            {% else %}
+              <span class="small text-muted">Browse marketplace</span>
+            {% endif %}
+          </td>
+          <td class="text-end">
+            <div class="d-inline-flex gap-1">
+              <a href="{{ url_for('marketplace.index', project_id=project.id, category=req.resource_category, req_id=req.id) }}"
+                 class="btn btn-teal btn-sm">Find Providers</a>
+              <button type="button" class="btn btn-outline-secondary btn-sm js-edit-kit-btn"
+                      data-bs-toggle="modal" data-bs-target="#editKitItemModal"
+                      data-id="{{ req.id }}"
+                      data-name="{{ req.item_name }}"
+                      data-category="{{ req.resource_category }}"
+                      data-qty="{{ req.quantity }}"
+                      data-cost="{{ req.estimated_cost }}"
+                      data-priority="{{ req.priority }}"
+                      data-status="{{ req.status }}"
+                      data-notes="{{ req.notes }}">
+                Edit
+              </button>
+              <form method="POST" action="{{ url_for('projects.delete_kit_item', project_id=project.id, item_id=req.id) }}"
+                    onsubmit="return confirm('Remove this item from checklist?');">
+                <button type="submit" class="btn btn-outline-danger btn-sm">Remove</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="p-5 text-center">
+    <p class="text-muted mb-3">Your Smart Project Kit checklist is currently empty.</p>
+    <button type="button" class="btn btn-teal" data-bs-toggle="modal" data-bs-target="#addKitItemModal">+ Add First Requirement</button>
+  </div>
+  {% endif %}
+</div>
+
+<!-- Add Kit Item Modal -->
+<div class="modal fade" id="addKitItemModal" tabindex="-1">
+  <div class="modal-dialog">
+    <form class="modal-content" method="POST" action="{{ url_for('projects.add_kit_item', project_id=project.id) }}">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold">Add Smart Kit Item</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label fw-medium">Item Name *</label>
+          <input type="text" name="item_name" class="form-control" required placeholder="e.g. Display Shelving or Lighting Rig" />
+        </div>
+        <div class="mb-3">
+          <label class="form-label fw-medium">Resource Category *</label>
+          <select name="resource_category" class="form-select" required>
+            {% for cat in resource_categories %}
+              <option value="{{ cat }}">{{ cat }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="row g-3 mb-3">
+          <div class="col-4">
+            <label class="form-label fw-medium">Quantity</label>
+            <input type="number" name="quantity" min="1" value="1" class="form-control" required />
+          </div>
+          <div class="col-4">
+            <label class="form-label fw-medium">Est. Unit Cost ($)</label>
+            <input type="number" name="estimated_cost" min="0" step="0.01" value="500" class="form-control" required />
+          </div>
+          <div class="col-4">
+            <label class="form-label fw-medium">Priority</label>
+            <select name="priority" class="form-select">
+              <option value="High">High</option>
+              <option value="Medium" selected>Medium</option>
+              <option value="Low">Low</option>
+            </select>
+          </div>
+        </div>
+        <div class="mb-0">
+          <label class="form-label fw-medium">Specifications / Notes</label>
+          <textarea name="notes" rows="2" class="form-control" placeholder="Dimensions, quality requirements, or notes..."></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-teal">Add Item</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Edit Kit Item Modal -->
+<div class="modal fade" id="editKitItemModal" tabindex="-1">
+  <div class="modal-dialog">
+    <form class="modal-content" method="POST" id="editKitForm" action="">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold">Edit Smart Kit Item</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label fw-medium">Item Name *</label>
+          <input type="text" name="item_name" id="editItemName" class="form-control" required />
+        </div>
+        <div class="mb-3">
+          <label class="form-label fw-medium">Resource Category *</label>
+          <select name="resource_category" id="editItemCategory" class="form-select" required>
+            {% for cat in resource_categories %}
+              <option value="{{ cat }}">{{ cat }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="row g-3 mb-3">
+          <div class="col-6">
+            <label class="form-label fw-medium">Quantity</label>
+            <input type="number" name="quantity" id="editItemQty" min="1" class="form-control" required />
+          </div>
+          <div class="col-6">
+            <label class="form-label fw-medium">Est. Unit Cost ($)</label>
+            <input type="number" name="estimated_cost" id="editItemCost" min="0" step="0.01" class="form-control" required />
+          </div>
+          <div class="col-6">
+            <label class="form-label fw-medium">Priority</label>
+            <select name="priority" id="editItemPriority" class="form-select">
+              <option value="High">High</option>
+              <option value="Medium">Medium</option>
+              <option value="Low">Low</option>
+            </select>
+          </div>
+          <div class="col-6">
+            <label class="form-label fw-medium">Status</label>
+            <select name="status" id="editItemStatus" class="form-select">
+              <option value="Pending">Pending</option>
+              <option value="Sourced">Sourced</option>
+              <option value="Completed">Completed</option>
+            </select>
+          </div>
+        </div>
+        <div class="mb-0">
+          <label class="form-label fw-medium">Notes</label>
+          <textarea name="notes" id="editItemNotes" rows="2" class="form-control"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-teal">Save Changes</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.querySelectorAll('.js-edit-kit-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const itemId = btn.dataset.id;
+      document.getElementById('editKitForm').action = `/projects/{{ project.id }}/kit/${itemId}/edit`;
+      document.getElementById('editItemName').value = btn.dataset.name || '';
+      document.getElementById('editItemCategory').value = btn.dataset.category || '';
+      document.getElementById('editItemQty').value = btn.dataset.qty || 1;
+      document.getElementById('editItemCost').value = btn.dataset.cost || 0;
+      document.getElementById('editItemPriority').value = btn.dataset.priority || 'Medium';
+      document.getElementById('editItemStatus').value = btn.dataset.status || 'Pending';
+      document.getElementById('editItemNotes').value = btn.dataset.notes || '';
+    });
+  });
+</script>
+{% endblock %}

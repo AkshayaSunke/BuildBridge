@@ -1,0 +1,147 @@
+{% extends "dashboard_base.html" %}
+{% block title %}{{ project.name }} — BuildBridge{% endblock %}
+{% block page_title %}{{ project.name }}{% endblock %}
+{% block page_subtitle %}<small class="text-muted">{{ project.category }} &middot; {{ project.location }} &middot; {{ template_meta.name }}</small>{% endblock %}
+
+{% block topbar_actions %}
+<div class="d-flex gap-2 flex-wrap">
+  <a href="{{ url_for('projects.smart_kit', project_id=project.id) }}" class="btn btn-bb-outline btn-sm">Smart Kit</a>
+  <a href="{{ url_for('projects.budget_tracker', project_id=project.id) }}" class="btn btn-bb-outline btn-sm">Budget Tracker</a>
+  <a href="{{ url_for('marketplace.marketplace', project_id=project.id) }}" class="btn btn-bb-teal btn-sm">Find Providers</a>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-lg-3">
+    <div class="bb-stat-card">
+      <div class="small text-muted">Estimated Budget</div>
+      <div class="h4 fw-bold mb-0" style="color: var(--bb-navy);">{{ budget.estimated_budget | currency }}</div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-lg-3">
+    <div class="bb-stat-card">
+      <div class="small text-muted">Actual Expenses</div>
+      <div class="h4 fw-bold mb-0 {% if budget.is_over_budget %}text-danger{% endif %}">{{ budget.actual_expenses | currency }}</div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-lg-3">
+    <div class="bb-stat-card">
+      <div class="small text-muted">Remaining Budget</div>
+      <div class="h4 fw-bold mb-0 {% if budget.remaining_budget < 0 %}text-danger{% else %}text-success{% endif %}">{{ budget.remaining_budget | currency }}</div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-lg-3">
+    <div class="bb-stat-card">
+      <div class="small text-muted">Kit Completion</div>
+      {% set done_kit = requirements | selectattr('status', 'in', ['Sourced', 'Completed']) | list | length %}
+      <div class="h4 fw-bold mb-0" style="color: var(--bb-navy);">{{ done_kit }} / {{ requirements | length }}</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="bb-card p-4 mb-4">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h2 class="h6 fw-bold mb-0" style="color: var(--bb-navy);">Project Overview &amp; Status</h2>
+        <form method="POST" action="{{ url_for('projects.update_project_status', project_id=project.id) }}" class="d-flex gap-2">
+          <select name="status" class="form-select form-select-sm">
+            {% for st in ['Planning', 'In Progress', 'Completed'] %}
+              <option value="{{ st }}" {% if project.status == st %}selected{% endif %}>{{ st }}</option>
+            {% endfor %}
+          </select>
+          <button type="submit" class="btn btn-bb-outline btn-sm">Update</button>
+        </form>
+      </div>
+      <p class="small text-muted mb-3">{{ project.description or 'No description provided.' }}</p>
+      <div class="d-flex justify-content-between align-items-center pt-2 border-top">
+        <span class="small text-muted">Created: {{ project.created_at }}</span>
+        <form method="POST" action="{{ url_for('projects.delete_project', project_id=project.id) }}" onsubmit="return confirm('Delete this project and all its checklist items?');">
+          <button type="submit" class="btn btn-sm btn-outline-danger">Delete Project</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="bb-card p-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h6 fw-bold mb-0" style="color: var(--bb-navy);">Smart Project Kit Checklist</h2>
+        <a href="{{ url_for('projects.smart_kit', project_id=project.id) }}" class="small fw-semibold">Manage Full Kit &rarr;</a>
+      </div>
+      <div class="table-responsive">
+        <table class="table bb-table mb-0">
+          <thead>
+            <tr>
+              <th>Item</th>
+              <th>Category</th>
+              <th>Est. Cost</th>
+              <th>Status</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in requirements %}
+              <tr>
+                <td class="fw-medium">{{ item.item_name }}</td>
+                <td class="small text-muted">{{ item.resource_category }}</td>
+                <td class="small fw-semibold">{{ (item.estimated_cost * item.quantity) | currency }}</td>
+                <td><span class="bb-badge bb-badge-{{ item.status|lower }}">{{ item.status }}</span></td>
+                <td class="text-end">
+                  <a href="{{ url_for('marketplace.marketplace', project_id=project.id, category=item.resource_category) }}" class="btn btn-bb-outline btn-sm py-0 px-2" style="font-size: 0.75rem;">Match</a>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="bb-card p-4 mb-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h6 fw-bold mb-0" style="color: var(--bb-navy);">Top Smart-Matched Providers</h2>
+        <a href="{{ url_for('marketplace.marketplace', project_id=project.id) }}" class="small fw-semibold">See All</a>
+      </div>
+      <div class="d-grid gap-3">
+        {% for res in recommended %}
+          <div class="p-3 rounded-3 border bg-white">
+            <div class="d-flex justify-content-between align-items-start gap-2">
+              <div class="fw-semibold small" style="color: var(--bb-navy);">{{ res.title }}</div>
+              <span class="bb-badge bb-badge-match">{{ res.match_score }}% Match</span>
+            </div>
+            <div class="small text-muted">{{ res.provider_name }} &middot; {{ res.location }} &middot; {{ res.price | currency }}</div>
+            <div class="d-flex flex-wrap gap-1 mt-2">
+              {% for reason in res.match_reasons %}
+                <span class="bb-badge bb-badge-neutral" style="font-size: 0.68rem;">{{ reason }}</span>
+              {% endfor %}
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="bb-card p-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h6 fw-bold mb-0" style="color: var(--bb-navy);">Project Requests</h2>
+        <a href="{{ url_for('requests_bp.list_requests', project_id=project.id) }}" class="small fw-semibold">Manage</a>
+      </div>
+      {% if project_requests %}
+        <div class="d-grid gap-2">
+          {% for req in project_requests %}
+            <div class="d-flex justify-content-between align-items-center p-2 rounded border">
+              <div>
+                <div class="small fw-semibold">{{ req.resource_title }}</div>
+                <div class="text-muted" style="font-size: 0.75rem;">{{ req.provider_name }} &middot; {{ req.quoted_price | currency }}</div>
+              </div>
+              <span class="bb-badge bb-badge-{{ req.status|lower }}">{{ req.status }}</span>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="small text-muted mb-0">No provider requests sent for this project yet.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,232 @@
+{% extends "base.html" %}
+{% block title %}Provider Dashboard – BuildBridge{% endblock %}
+{% block page_heading %}Provider Dashboard{% endblock %}
+
+{% block topbar_actions %}
+<a href="{{ url_for('provider.create_resource') }}" class="btn btn-teal btn-sm">+ Add Resource Listing</a>
+{% endblock %}
+
+{% block content %}
+<!-- Provider KPI Row -->
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-xl-3">
+    <div class="bb-kpi">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="small text-muted fw-medium">Active Listings</span>
+        <span class="bb-kpi-icon bg-teal-soft"><i data-lucide="package" style="width:20px;height:20px;"></i></span>
+      </div>
+      <div class="h3 fw-bold mb-0">{{ stats.listings }}</div>
+      <div class="small text-muted mt-1">Live in marketplace</div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="bb-kpi">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="small text-muted fw-medium">Pending Requests</span>
+        <span class="bb-kpi-icon bg-warning bg-opacity-10 text-warning"><i data-lucide="bell" style="width:20px;height:20px;"></i></span>
+      </div>
+      <div class="h3 fw-bold mb-0">{{ stats.pending }}</div>
+      <div class="small text-muted mt-1">Awaiting your decision</div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="bb-kpi">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="small text-muted fw-medium">Accepted &amp; Completed</span>
+        <span class="bb-kpi-icon bg-success bg-opacity-10 text-success"><i data-lucide="check-circle" style="width:20px;height:20px;"></i></span>
+      </div>
+      <div class="h3 fw-bold mb-0">{{ stats.accepted + stats.completed }}</div>
+      <div class="small text-muted mt-1">{{ stats.completed }} completed jobs</div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="bb-kpi">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="small text-muted fw-medium">Booked Revenue</span>
+        <span class="bb-kpi-icon bg-primary bg-opacity-10 text-primary"><i data-lucide="dollar-sign" style="width:20px;height:20px;"></i></span>
+      </div>
+      <div class="h3 fw-bold mb-0">{{ stats.earnings|currency }}</div>
+      <div class="small text-muted mt-1">From confirmed quotes</div>
+    </div>
+  </div>
+</div>
+
+<!-- Incoming Client Requests -->
+<div class="bb-card overflow-hidden mb-4">
+  <div class="p-3 px-4 border-bottom d-flex justify-content-between align-items-center bg-white">
+    <div>
+      <h2 class="h6 fw-bold mb-0">Incoming Project Requests ({{ incoming_requests|length }})</h2>
+      <small class="text-muted">Review client requirements, accept or reject quotes, and mark deliveries completed.</small>
+    </div>
+  </div>
+
+  {% if incoming_requests %}
+  <div class="table-responsive">
+    <table class="table bb-table mb-0">
+      <thead>
+        <tr>
+          <th>Client &amp; Project</th>
+          <th>Requested Listing</th>
+          <th>Quoted Price</th>
+          <th>Status</th>
+          <th class="text-end">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for req in incoming_requests %}
+        <tr>
+          <td>
+            <div class="fw-bold text-navy">{{ req.client_name }}</div>
+            <div class="small text-muted">{{ req.project_name }} &bull; {{ req.project_location }}</div>
+            <div class="small text-muted">{{ req.client_email }}</div>
+            {% if req.message %}
+              <div class="small text-secondary mt-1 fst-italic">"{{ req.message }}"</div>
+            {% endif %}
+          </td>
+          <td>
+            <div class="fw-medium">{{ req.resource_title }}</div>
+            <div class="small text-muted">Needed by: {{ req.requested_date or 'Flexible' }}</div>
+          </td>
+          <td class="fw-bold text-navy">{{ req.quoted_price|currency }}</td>
+          <td>
+            <span class="bb-status bb-status-{{ req.status|lower }}">{{ req.status }}</span>
+            {% if req.provider_response %}
+              <div class="small text-muted mt-1" style="max-width:200px;">Note: {{ req.provider_response }}</div>
+            {% endif %}
+          </td>
+          <td class="text-end">
+            {% if req.status == 'Pending' %}
+              <div class="d-inline-flex gap-1">
+                <button type="button" class="btn btn-teal btn-sm js-provider-action-btn"
+                        data-bs-toggle="modal" data-bs-target="#providerRespondModal"
+                        data-req-id="{{ req.id }}" data-status="Accepted"
+                        data-client="{{ req.client_name }}" data-title="{{ req.resource_title }}">
+                  Accept
+                </button>
+                <button type="button" class="btn btn-outline-danger btn-sm js-provider-action-btn"
+                        data-bs-toggle="modal" data-bs-target="#providerRespondModal"
+                        data-req-id="{{ req.id }}" data-status="Rejected"
+                        data-client="{{ req.client_name }}" data-title="{{ req.resource_title }}">
+                  Reject
+                </button>
+              </div>
+            {% elif req.status == 'Accepted' %}
+              <form method="POST" action="{{ url_for('provider.update_request_status', req_id=req.id) }}">
+                <input type="hidden" name="status" value="Completed" />
+                <input type="hidden" name="provider_response" value="{{ req.provider_response or 'Service delivered and completed.' }}" />
+                <button type="submit" class="btn btn-navy btn-sm">Mark Completed</button>
+              </form>
+            {% else %}
+              <span class="small text-muted">Closed</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="p-4 text-center text-muted small">No incoming requests yet. Ensure your listings have accurate pricing and availability!</div>
+  {% endif %}
+</div>
+
+<!-- My Resource Listings -->
+<div class="bb-card overflow-hidden">
+  <div class="p-3 px-4 border-bottom d-flex justify-content-between align-items-center bg-white">
+    <h2 class="h6 fw-bold mb-0">My Resource Listings ({{ listings|length }})</h2>
+    <a href="{{ url_for('provider.create_resource') }}" class="btn btn-outline-teal btn-sm">+ Add New Listing</a>
+  </div>
+
+  {% if listings %}
+  <div class="table-responsive">
+    <table class="table bb-table mb-0">
+      <thead>
+        <tr>
+          <th>Title &amp; Category</th>
+          <th>Price</th>
+          <th>Location</th>
+          <th>Rating</th>
+          <th>Availability</th>
+          <th class="text-end">Manage</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in listings %}
+        <tr>
+          <td>
+            <div class="fw-bold text-navy">{{ item.title }}</div>
+            <div class="small text-muted">{{ item.resource_category }}</div>
+          </td>
+          <td>
+            <span class="fw-bold">{{ item.price|currency }}</span>
+            <span class="small text-muted">{{ item.price_unit }}</span>
+          </td>
+          <td class="small">{{ item.location }}</td>
+          <td class="small text-warning fw-semibold">&#9733; {{ "%.1f"|format(item.rating) }} ({{ item.review_count }})</td>
+          <td><span class="bb-status bb-status-{{ item.availability|lower }}">{{ item.availability }}</span></td>
+          <td class="text-end">
+            <div class="d-inline-flex gap-1">
+              <a href="{{ url_for('marketplace.resource_detail', resource_id=item.id) }}" class="btn btn-outline-secondary btn-sm">View</a>
+              <a href="{{ url_for('provider.edit_resource', resource_id=item.id) }}" class="btn btn-outline-teal btn-sm">Edit</a>
+              <form method="POST" action="{{ url_for('provider.delete_resource', resource_id=item.id) }}"
+                    onsubmit="return confirm('Remove this resource listing from marketplace?');">
+                <button type="submit" class="btn btn-outline-danger btn-sm">Delete</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="p-5 text-center">
+    <p class="text-muted mb-3">You haven't created any resource listings yet.</p>
+    <a href="{{ url_for('provider.create_resource') }}" class="btn btn-teal">+ Create Your First Listing</a>
+  </div>
+  {% endif %}
+</div>
+
+<!-- Respond to Request Modal -->
+<div class="modal fade" id="providerRespondModal" tabindex="-1">
+  <div class="modal-dialog">
+    <form class="modal-content" method="POST" id="providerRespondForm" action="">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold" id="respondModalHeading">Respond to Request</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" name="status" id="respondStatusInput" />
+        <p class="small text-muted mb-3" id="respondSummary"></p>
+        <div class="mb-0">
+          <label class="form-label fw-medium">Message / Response to Client</label>
+          <textarea name="provider_response" rows="3" class="form-control" placeholder="Confirm delivery schedule, setup details, or reason if declining..."></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-teal" id="respondSubmitBtn">Confirm</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.querySelectorAll('.js-provider-action-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const reqId = btn.dataset.reqId;
+      const status = btn.dataset.status;
+      document.getElementById('providerRespondForm').action = `/provider/requests/${reqId}/status`;
+      document.getElementById('respondStatusInput').value = status;
+      document.getElementById('respondModalHeading').textContent = `${status} Request`;
+      document.getElementById('respondSummary').textContent =
+        `You are marking ${btn.dataset.client}'s request for "${btn.dataset.title}" as ${status}.`;
+      const submitBtn = document.getElementById('respondSubmitBtn');
+      submitBtn.className = status === 'Accepted' ? 'btn btn-teal' : 'btn btn-danger';
+      submitBtn.textContent = status === 'Accepted' ? 'Confirm Acceptance' : 'Confirm Rejection';
+    });
+  });
+</script>
+{% endblock %}

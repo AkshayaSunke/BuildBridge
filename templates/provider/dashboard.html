@@ -1,0 +1,313 @@
+{% extends "dashboard_base.html" %}
+{% block title %}Provider Dashboard — BuildBridge{% endblock %}
+{% block page_title %}Provider Dashboard{% endblock %}
+{% block page_subtitle %}<small class="text-muted">Manage your resource listings, availability, and incoming client requests</small>{% endblock %}
+
+{% block topbar_actions %}
+<button type="button" class="btn btn-bb-teal btn-sm d-inline-flex align-items-center gap-1" data-bs-toggle="modal" data-bs-target="#addListingModal">
+  <i data-lucide="plus" width="15"></i> Add Resource Listing
+</button>
+{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-xl-3">
+    <div class="bb-stat-card">
+      <div class="small text-muted">Active Listings</div>
+      <div class="h3 fw-bold mb-0" style="color: var(--bb-navy);">{{ stats.listings_count }}</div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="bb-stat-card">
+      <div class="small text-muted">Pending Requests</div>
+      <div class="h3 fw-bold mb-0 text-warning">{{ stats.pending_count }}</div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="bb-stat-card">
+      <div class="small text-muted">Completed Orders</div>
+      <div class="h3 fw-bold mb-0 text-success">{{ stats.completed_count }}</div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="bb-stat-card">
+      <div class="small text-muted">Completed Revenue</div>
+      <div class="h3 fw-bold mb-0" style="color: var(--bb-navy);">{{ stats.revenue_completed | currency }}</div>
+    </div>
+  </div>
+</div>
+
+<!-- Incoming Requests Section -->
+<div class="bb-card p-4 mb-4">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="h6 fw-bold mb-0" style="color: var(--bb-navy);">Incoming Client Requests</h2>
+    <span class="small text-muted">{{ stats.accepted_count }} accepted &middot; {{ stats.completed_count }} completed</span>
+  </div>
+  {% if incoming_requests %}
+    <div class="table-responsive">
+      <table class="table bb-table mb-0">
+        <thead>
+          <tr>
+            <th>Client &amp; Project</th>
+            <th>Requested Resource</th>
+            <th>Quote</th>
+            <th>Date</th>
+            <th>Status</th>
+            <th class="text-end">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for req in incoming_requests %}
+            <tr>
+              <td>
+                <div class="fw-semibold">{{ req.client_name }}</div>
+                <div class="small text-muted">{{ req.project_name }} ({{ req.project_location }})</div>
+                <div class="small text-secondary">{{ req.client_email }}</div>
+              </td>
+              <td>
+                <div class="fw-medium">{{ req.resource_title }}</div>
+                {% if req.message %}<div class="small text-muted fst-italic">"{{ req.message }}"</div>{% endif %}
+              </td>
+              <td class="fw-bold">{{ req.quoted_price | currency }}</td>
+              <td class="small text-muted">{{ req.requested_date or 'Flexible' }}</td>
+              <td><span class="bb-badge bb-badge-{{ req.status|lower }}">{{ req.status }}</span></td>
+              <td class="text-end">
+                {% if req.status == 'Pending' %}
+                  <div class="d-inline-flex gap-1">
+                    <form method="POST" action="{{ url_for('provider.update_request_status', req_id=req.id) }}">
+                      <input type="hidden" name="status" value="Accepted">
+                      <input type="hidden" name="provider_response" value="Approved and scheduled.">
+                      <button type="submit" class="btn btn-bb-teal btn-sm py-1 px-2" style="font-size: 0.76rem;">Accept</button>
+                    </form>
+                    <form method="POST" action="{{ url_for('provider.update_request_status', req_id=req.id) }}">
+                      <input type="hidden" name="status" value="Rejected">
+                      <input type="hidden" name="provider_response" value="Unavailable for requested dates.">
+                      <button type="submit" class="btn btn-outline-danger btn-sm py-1 px-2" style="font-size: 0.76rem;">Reject</button>
+                    </form>
+                  </div>
+                {% elif req.status == 'Accepted' %}
+                  <form method="POST" action="{{ url_for('provider.update_request_status', req_id=req.id) }}">
+                    <input type="hidden" name="status" value="Completed">
+                    <input type="hidden" name="provider_response" value="Delivered and completed.">
+                    <button type="submit" class="btn btn-bb-primary btn-sm py-1 px-2" style="font-size: 0.76rem;">Mark Completed</button>
+                  </form>
+                {% else %}
+                  <span class="small text-muted">{{ req.provider_response or 'Closed' }}</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="small text-muted mb-0">No client requests yet. Make sure your resource listings are up to date.</p>
+  {% endif %}
+</div>
+
+<!-- Resource Listings Management -->
+<div class="bb-card p-4 mb-4">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="h6 fw-bold mb-0" style="color: var(--bb-navy);">Your Resource Listings</h2>
+    <button type="button" class="btn btn-bb-outline btn-sm" data-bs-toggle="modal" data-bs-target="#addListingModal">+ New Listing</button>
+  </div>
+  {% if listings %}
+    <div class="table-responsive">
+      <table class="table bb-table mb-0">
+        <thead>
+          <tr>
+            <th>Resource Title</th>
+            <th>Category</th>
+            <th>Price</th>
+            <th>Location</th>
+            <th>Availability</th>
+            <th>Rating</th>
+            <th class="text-end">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in listings %}
+            <tr>
+              <td>
+                <div class="fw-semibold" style="color: var(--bb-navy);">{{ item.title }}</div>
+                <div class="small text-muted">{{ item.description[:75] }}{% if item.description|length > 75 %}...{% endif %}</div>
+              </td>
+              <td class="small">{{ item.resource_category }}</td>
+              <td class="fw-semibold">{{ item.price | currency }} <span class="small text-muted fw-normal">{{ item.price_unit }}</span></td>
+              <td class="small">{{ item.location }}</td>
+              <td><span class="bb-badge bb-badge-{{ item.availability|lower }}">{{ item.availability }}</span></td>
+              <td class="small fw-semibold">{{ item.rating }} ★ ({{ item.review_count }})</td>
+              <td class="text-end">
+                <div class="d-inline-flex gap-1">
+                  <button type="button" class="btn btn-bb-outline btn-sm py-1 px-2" style="font-size: 0.76rem;" data-bs-toggle="modal" data-bs-target="#editListingModal{{ item.id }}">Edit</button>
+                  <form method="POST" action="{{ url_for('provider.delete_resource', resource_id=item.id) }}" onsubmit="return confirm('Delete this resource listing?');">
+                    <button type="submit" class="btn btn-outline-danger btn-sm py-1 px-2" style="font-size: 0.76rem;">Delete</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+
+            <!-- Edit Listing Modal -->
+            <div class="modal fade" id="editListingModal{{ item.id }}" tabindex="-1" aria-hidden="true">
+              <div class="modal-dialog modal-lg">
+                <div class="modal-content">
+                  <form method="POST" action="{{ url_for('provider.edit_resource', resource_id=item.id) }}">
+                    <div class="modal-header">
+                      <h5 class="modal-title fw-bold">Edit Listing</h5>
+                      <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body row g-3">
+                      <div class="col-md-8">
+                        <label class="form-label small fw-semibold">Listing Title *</label>
+                        <input type="text" class="form-control" name="title" value="{{ item.title }}" required minlength="3">
+                      </div>
+                      <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Category *</label>
+                        <select class="form-select" name="resource_category" required>
+                          {% for cat in categories %}
+                            <option value="{{ cat }}" {% if cat == item.resource_category %}selected{% endif %}>{{ cat }}</option>
+                          {% endfor %}
+                        </select>
+                      </div>
+                      <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Price ($) *</label>
+                        <input type="number" step="0.01" min="0" class="form-control" name="price" value="{{ item.price }}" required>
+                      </div>
+                      <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Price Unit</label>
+                        <input type="text" class="form-control" name="price_unit" value="{{ item.price_unit }}">
+                      </div>
+                      <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Availability</label>
+                        <select class="form-select" name="availability">
+                          {% for av in ['Available', 'Limited', 'Booked'] %}
+                            <option value="{{ av }}" {% if av == item.availability %}selected{% endif %}>{{ av }}</option>
+                          {% endfor %}
+                        </select>
+                      </div>
+                      <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Location *</label>
+                        <input type="text" class="form-control" name="location" value="{{ item.location }}" required>
+                      </div>
+                      <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Contact Email</label>
+                        <input type="email" class="form-control" name="contact_email" value="{{ item.contact_email }}">
+                      </div>
+                      <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Contact Phone</label>
+                        <input type="text" class="form-control" name="contact_phone" value="{{ item.contact_phone }}">
+                      </div>
+                      <div class="col-12">
+                        <label class="form-label small fw-semibold">Tags (comma-separated)</label>
+                        <input type="text" class="form-control" name="tags" value="{{ item.tags }}">
+                      </div>
+                      <div class="col-12">
+                        <label class="form-label small fw-semibold">Description *</label>
+                        <textarea class="form-control" name="description" rows="3" required minlength="10">{{ item.description }}</textarea>
+                      </div>
+                    </div>
+                    <div class="modal-footer">
+                      <button type="button" class="btn btn-bb-outline" data-bs-dismiss="modal">Cancel</button>
+                      <button type="submit" class="btn btn-bb-primary">Save Changes</button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            </div>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="small text-muted mb-0">You have no listings yet. Click "Add Resource Listing" above to publish your first service.</p>
+  {% endif %}
+</div>
+
+<!-- Recent Reviews -->
+{% if reviews %}
+<div class="bb-card p-4">
+  <h2 class="h6 fw-bold mb-3" style="color: var(--bb-navy);">Recent Client Reviews</h2>
+  <div class="row g-3">
+    {% for rv in reviews %}
+      <div class="col-md-6">
+        <div class="p-3 rounded border bg-light small">
+          <div class="d-flex justify-content-between fw-semibold">
+            <span>{{ rv.reviewer_name }} &middot; {{ rv.resource_title }}</span>
+            <span>{{ rv.rating }} / 5 ★</span>
+          </div>
+          <div class="text-muted mt-1">{{ rv.comment }}</div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+<!-- Add Listing Modal -->
+<div class="modal fade" id="addListingModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <form method="POST" action="{{ url_for('provider.add_resource') }}">
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold">Add New Resource Listing</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body row g-3">
+          <div class="col-md-8">
+            <label class="form-label small fw-semibold">Listing Title *</label>
+            <input type="text" class="form-control" name="title" placeholder="e.g., Commercial 2-Group Espresso Machine Package" required minlength="3">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Category *</label>
+            <select class="form-select" name="resource_category" required>
+              {% for cat in categories %}
+                <option value="{{ cat }}">{{ cat }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Price ($) *</label>
+            <input type="number" step="0.01" min="0" class="form-control" name="price" required placeholder="1200">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Price Unit</label>
+            <input type="text" class="form-control" name="price_unit" value="per service">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Availability</label>
+            <select class="form-select" name="availability">
+              <option value="Available">Available</option>
+              <option value="Limited">Limited</option>
+              <option value="Booked">Booked</option>
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Location *</label>
+            <input type="text" class="form-control" name="location" value="{{ current_user.location or 'Bengaluru' }}" required>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Contact Email</label>
+            <input type="email" class="form-control" name="contact_email" value="{{ current_user.email }}">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Contact Phone</label>
+            <input type="text" class="form-control" name="contact_phone" value="{{ current_user.phone }}">
+          </div>
+          <div class="col-12">
+            <label class="form-label small fw-semibold">Search Tags (comma-separated)</label>
+            <input type="text" class="form-control" name="tags" placeholder="ceramics, kiln, coffee, wedding">
+          </div>
+          <div class="col-12">
+            <label class="form-label small fw-semibold">Description *</label>
+            <textarea class="form-control" name="description" rows="3" required minlength="10" placeholder="Describe specs, inclusions, delivery terms, and warranty..."></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-bb-outline" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-bb-teal">Publish Listing</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
